@@ -146,7 +146,7 @@ policy:
 
 | Verified search crawler rule | User-Agent | IP set | Feed URL |
 | --- | --- | --- | --- |
-| `googlebot.yml` | Googlebot documentation URL | `google-common-crawlers` | `https://developers.google.com/static/crawling/ipranges/common-crawlers.json` |
+| `googlebot.yml` | Googlebot documentation URL or `Google-InspectionTool/` | `google-common-crawlers` | `https://developers.google.com/static/crawling/ipranges/common-crawlers.json` |
 | `bingbot.yml` | Bingbot documentation URL | `bing-crawlers` | `https://www.bing.com/toolbox/bingbot.json` |
 | `applebot.yml` | Applebot documentation URL | `apple-crawlers` | `https://search.developer.apple.com/applebot.json` |
 | `duckduckbot.yml` | DuckDuckBot documentation URL | `duckduckgo-crawlers` | `https://duckduckgo.com/duckduckbot.json` |

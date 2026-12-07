@@ -3,26 +3,34 @@ use rilgate_policy::{PolicyEngine, conditions::Request};
 
 #[test]
 fn verified_crawler_rules_require_both_crawler_network_and_matching_user_agent() {
-  for (rule, set, agent) in [
+  for (rule, set, agents) in [
     (
       "googlebot.yml",
       "google-common-crawlers",
-      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      &[
+        "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+        "Mozilla/5.0 (compatible; Google-InspectionTool/1.0)",
+        "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.204 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0)",
+      ][..],
     ),
     (
       "bingbot.yml",
       "bing-crawlers",
-      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/116.0.1938.76 Safari/537.36",
+      &[
+        "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/116.0.1938.76 Safari/537.36",
+      ],
     ),
     (
       "applebot.yml",
       "apple-crawlers",
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)",
+      &[
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)",
+      ],
     ),
     (
       "duckduckbot.yml",
       "duckduckgo-crawlers",
-      "DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)",
+      &["DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)"],
     ),
   ] {
     let directory = tempfile::tempdir().unwrap();
@@ -42,11 +50,15 @@ fn verified_crawler_rules_require_both_crawler_network_and_matching_user_agent()
       policy: document.policy.clone(),
     })
     .unwrap();
-    for (address, user_agent, expected) in [
-      ("192.0.2.10", agent, PolicyAction::Allow),
-      ("198.51.100.10", agent, PolicyAction::Challenge),
-      ("192.0.2.10", "Mozilla/5.0", PolicyAction::Challenge),
-    ] {
+    let cases = agents.iter().flat_map(|&agent| {
+      [
+        ("192.0.2.10", agent, PolicyAction::Allow),
+        ("198.51.100.10", agent, PolicyAction::Challenge),
+      ]
+    });
+    for (address, user_agent, expected) in
+      cases.chain([("192.0.2.10", "Mozilla/5.0", PolicyAction::Challenge)])
+    {
       let mut headers = http::HeaderMap::new();
       headers.insert("user-agent", user_agent.parse().unwrap());
       let request = Request {
