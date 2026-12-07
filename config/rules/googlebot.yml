@@ -3,6 +3,8 @@ when:
   all:
     - client_ip:
         in_sets: [google-common-crawlers]
+    # Google-InspectionTool (Search Console URL Inspection and Rich Results Test) shares
+    # Googlebot's network and its User-Agent has no documentation URL.
     - user_agent:
-        regex: '\+http://www\.google\.com/bot\.html'
+        regex: '\+http://www\.google\.com/bot\.html|Google-InspectionTool/'
 action: allow
