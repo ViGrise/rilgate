@@ -50,6 +50,8 @@ pub struct PublicChallengeInfo {
   pub hook: Option<serde_json::Value>,
   pub url: String,
   pub embedded: bool,
+  /// The visitor already holds every step this challenge asks for; the page reports it at once.
+  pub verified: bool,
   pub step: usize,
   pub steps: usize,
   pub id: String,
@@ -67,6 +69,7 @@ impl Default for PublicChallengeInfo {
     Self {
       url: String::new(),
       embedded: false,
+      verified: false,
       method: "pow".into(),
       hook: None,
       step: 1,

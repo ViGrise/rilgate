@@ -157,6 +157,12 @@ challenge without the visitor, so the application can keep the frame out of sigh
 its own progress. Keep the frame rendered while it is hidden, for example with zero
 opacity: a frame with `display: none` can have its work slowed by the browser.
 
+Each load of the embedded page presents its steps again: a RandomX step becomes the
+configured fallback while every pool is unavailable, and an unavailable hook becomes its
+fallback, as on the protected path. When the authentication cookie already satisfies the
+steps, for example after another tab completed them, the page sends `rilgate:verified`
+without a new proof.
+
 After the proof is verified and the authentication cookie is set, the page sends:
 
 ```js

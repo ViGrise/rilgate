@@ -5,7 +5,14 @@ import { challengeSource as source } from "./support/challenge-source.mjs";
 import test from "node:test";
 import vm from "node:vm";
 
-function page(fetch, failPost = false, translations = null, embedded = false, timer = setTimeout) {
+function page(
+  fetch,
+  failPost = false,
+  translations = null,
+  embedded = false,
+  timer = setTimeout,
+  bootstrapFields = {},
+) {
   const elements = new Map();
   const listeners = new Map();
   const workers = [];
@@ -35,6 +42,7 @@ function page(fetch, failPost = false, translations = null, embedded = false, ti
     presentation_token: "presentation",
     embedded,
     solver_module_url: "/gateway/static/js/solvers/fast/solver.js",
+    ...bootstrapFields,
   };
   element("#pow-bootstrap").textContent = JSON.stringify(bootstrap);
   class Worker {
@@ -273,6 +281,22 @@ test("an embedded page reports each state to its parent and needs no visitor whi
   assert.ok(reports.every((entry) => entry.origin === "https://example.test"));
   assert.ok(reports.every((entry) => entry.message.interactive === false));
   assert.equal(reports.at(-1).message.state, "success");
+});
+
+test("an embedded page for steps the browser already holds reports the verification at once", async () => {
+  const state = page(
+    async () => {
+      throw new Error("no request expected");
+    },
+    false,
+    null,
+    true,
+    setTimeout,
+    { verified: true },
+  );
+  await until(() => state.messages.some((entry) => entry.message.type === "vigrise:verified"));
+  assert.equal(state.requests.length, 0);
+  assert.equal(state.workers.length, 0);
 });
 
 test("a page outside a frame reports no state", async () => {

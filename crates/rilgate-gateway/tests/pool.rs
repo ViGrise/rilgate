@@ -830,6 +830,151 @@ async fn randomx_fallback_cookie_follows_its_grant_policy_when_pool_work_can_res
 }
 
 #[tokio::test]
+async fn embedded_randomx_page_presents_the_fallback_and_reports_a_held_grant() {
+  use axum::{
+    body::{Body, to_bytes},
+    http::Request,
+  };
+  use rilgate_challenge::FallbackGrant;
+  use rilgate_config::{PowAlgorithm, RandomXFallback};
+  use rilgate_test_utils::gateway as app;
+  use std::sync::Arc;
+  use tower::ServiceExt;
+
+  let reserved = TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let address = reserved.local_addr().unwrap();
+  drop(reserved);
+  let mut cfg = common::config();
+  let config = Arc::get_mut(&mut cfg).unwrap();
+  config.pow.stratum_pool.pools[0].port = address.port();
+  let choice = config.pow.policy.policy.rules.as_mut().unwrap()[0]
+    .challenge
+    .as_mut()
+    .unwrap();
+  choice.algorithm = Some(PowAlgorithm::RandomX);
+  choice.difficulty = Some(1000);
+  config.pow.randomx_fallback = Some(RandomXFallback {
+    algorithm: PowAlgorithm::Fast,
+    difficulty: 2,
+    grant: FallbackGrant::WhileUnavailable,
+  });
+  let router = app::router(cfg).await.unwrap();
+  let request = |path: &str| Request::builder().uri(path).header("host", "example.test");
+  let text = |response: axum::response::Response| async move {
+    String::from_utf8(
+      to_bytes(response.into_body(), 100000)
+        .await
+        .unwrap()
+        .to_vec(),
+    )
+    .unwrap()
+  };
+  let page = router
+    .clone()
+    .oneshot(
+      request("/protected")
+        .header("accept", "application/json")
+        .body(Body::empty())
+        .unwrap(),
+    )
+    .await
+    .unwrap();
+  let body: serde_json::Value = serde_json::from_str(&text(page).await).unwrap();
+  let first = body["challenge"]["token"].as_str().unwrap().to_string();
+  let failed = router
+    .clone()
+    .oneshot(
+      request("/.well-known/test-pow/api/challenge")
+        .method("POST")
+        .header("content-type", "application/json")
+        .body(Body::from(json!({"presentation_token": first}).to_string()))
+        .unwrap(),
+    )
+    .await
+    .unwrap();
+  assert_eq!(failed.status(), 503);
+  let frame = |token: &str, cookie: Option<&str>| {
+    let query = url::form_urlencoded::Serializer::new(String::new())
+      .append_pair("presentation_token", token)
+      .finish();
+    let mut builder = request(&format!("/.well-known/test-pow/challenge?{query}"));
+    if let Some(cookie) = cookie {
+      builder = builder.header("cookie", cookie);
+    }
+    builder.body(Body::empty()).unwrap()
+  };
+  let reloaded = text(router.clone().oneshot(frame(&first, None)).await.unwrap()).await;
+  assert!(
+    reloaded.contains("\"algorithm\":\"fast\"") && reloaded.contains("\"verified\":false"),
+    "the reloaded frame presents the fallback: {reloaded}"
+  );
+  let bootstrap: serde_json::Value = serde_json::from_str(
+    reloaded
+      .split("id=\"pow-bootstrap\">")
+      .nth(1)
+      .unwrap()
+      .split("</script>")
+      .next()
+      .unwrap(),
+  )
+  .unwrap();
+  let fallback = bootstrap["presentation_token"].as_str().unwrap();
+  let issued = router
+    .clone()
+    .oneshot(
+      request("/.well-known/test-pow/api/challenge")
+        .method("POST")
+        .header("content-type", "application/json")
+        .body(Body::from(
+          json!({"presentation_token": fallback}).to_string(),
+        ))
+        .unwrap(),
+    )
+    .await
+    .unwrap();
+  assert_eq!(issued.status(), 200);
+  let challenge: serde_json::Value = serde_json::from_str(&text(issued).await).unwrap();
+  let nonce = (0..100000)
+    .map(|n| n.to_string())
+    .find(|nonce| {
+      rilgate_pow_hash::sha256::verifier::verify_fast(
+        challenge["challenge"].as_str().unwrap(),
+        nonce,
+        2,
+      )
+      .unwrap()
+    })
+    .unwrap();
+  let verified = router
+    .clone()
+    .oneshot(
+      request("/.well-known/test-pow/api/verify")
+        .method("POST")
+        .header("content-type", "application/json")
+        .body(Body::from(
+          json!({"challenge_token": challenge["challenge_token"], "nonce": nonce, "set_cookie": true, "presentation_token": fallback})
+            .to_string(),
+        ))
+        .unwrap(),
+    )
+    .await
+    .unwrap();
+  assert_eq!(verified.status(), 200);
+  let cookie = verified.headers()["set-cookie"]
+    .to_str()
+    .unwrap()
+    .split(';')
+    .next()
+    .unwrap()
+    .to_string();
+  let held = text(router.oneshot(frame(&first, Some(&cookie))).await.unwrap()).await;
+  assert!(
+    held.contains("\"verified\":true"),
+    "a frame reloaded with a satisfying cookie reports the verification: {held}"
+  );
+}
+
+#[tokio::test]
 async fn nicehash_pool_fails_over_to_supported_work_for_a_challenge() {
   use rilgate_config::PowAlgorithm;
   use rilgate_protocol::ChallengeResponse;

@@ -110,6 +110,7 @@ fn write_bootstrap(
       "presentation_token": challenge.token,
       "algorithm": challenge.algorithm,
       "embedded": challenge.embedded,
+      "verified": challenge.verified,
       "step": challenge.step,
       "steps": challenge.steps,
       "method": challenge.method,
