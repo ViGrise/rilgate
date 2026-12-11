@@ -8,6 +8,7 @@ pub fn render_challenge_page(
   uri: &Uri,
   json: bool,
   embedded: bool,
+  verified: bool,
   open_graph: &[rilgate_web::templates::context::OpenGraphTag],
   client_ip: Option<std::net::IpAddr>,
 ) -> (String, String, Option<String>) {
@@ -33,6 +34,7 @@ pub fn render_challenge_page(
   let challenge = PublicChallengeInfo {
     url: challenge_url(&snapshot.config.base_path, &issued.token),
     embedded,
+    verified,
     step: issued.claims.step + 1,
     steps: issued.claims.steps.len(),
     method: if hook.is_some() { "hook" } else { "pow" }.into(),
@@ -99,6 +101,7 @@ pub(crate) fn challenge_page(
   uri: &Uri,
   head: bool,
   client_ip: Option<std::net::IpAddr>,
+  binding: &rilgate_challenge::authorization::binding::BindingInput<'_>,
 ) -> Result<crate::transport::response::Response, crate::transport::errors::ApiError> {
   use crate::transport::errors::ApiError;
   let token = uri
@@ -110,13 +113,50 @@ pub(crate) fn challenge_page(
     })
     .filter(|token| token.len() <= 16384)
     .ok_or_else(|| ApiError::InvalidRequest("Missing or oversized presentation_token".into()))?;
+  let host = request_host(headers, uri);
   let claims = state
     .pow
-    .verify_presentation(&token, &request_host(headers, uri))
+    .verify_presentation(&token, &host)
     .map_err(ApiError::proof)?;
-  let issued = rilgate_challenge::IssuedToken { token, claims };
-  let (html, locale, policy) =
-    render_challenge_page(state, issued, headers, uri, false, true, &[], client_ip);
+  // The frame URL keeps the steps of its first presentation. Presenting them again lets a reload
+  // receive the fallback for unavailable RandomX work or hooks, as the protected path would.
+  let presented = crate::proxy::gate::presented_steps(state, &claims.steps);
+  // A visitor can already hold these steps, from another tab or a fallback grant; the page then
+  // reports the verification without asking for a new proof.
+  let grants = crate::proxy::gate::cookie_grants(state, headers, &host, binding, uri.path());
+  let verified = rilgate_challenge::authorization::steps::first_unsatisfied(
+    &claims.steps,
+    &presented,
+    &grants,
+    &state.until_expiry,
+  )
+  .is_none();
+  let issued = if !verified && presented != claims.steps {
+    state
+      .pow
+      .issue_presentation(
+        claims.host.clone(),
+        claims.path.clone(),
+        claims.rule.clone(),
+        claims.weight,
+        presented,
+        claims.step,
+      )
+      .map_err(ApiError::Internal)?
+  } else {
+    rilgate_challenge::IssuedToken { token, claims }
+  };
+  let (html, locale, policy) = render_challenge_page(
+    state,
+    issued,
+    headers,
+    uri,
+    false,
+    true,
+    verified,
+    &[],
+    client_ip,
+  );
   let mut out = crate::proxy::gate::page_response(http::StatusCode::OK, html, locale, head, policy);
   if !out.headers().contains_key("content-security-policy") {
     out.headers_mut().insert(

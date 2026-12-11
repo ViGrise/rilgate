@@ -612,6 +612,7 @@ impl Handler {
             &uri,
             method == Method::HEAD,
             client_ip,
+            &binding,
           ),
           Endpoint::ClientConfig => Ok(handlers::client_config(&self.state)),
           Endpoint::Live => Ok(json(StatusCode::OK, &serde_json::json!({"status": "ok"}))),

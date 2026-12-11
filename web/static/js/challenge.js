@@ -2,6 +2,12 @@ function markLoadFailed() {
   document.documentElement.className += " pow-load-failed";
 }
 
+function notifyVerified() {
+  const message = { type: `${window.POW_BRAND_ID}:verified` };
+  if (window.parent !== window) window.parent.postMessage(message, location.origin);
+  if (window.opener) window.opener.postMessage(message, location.origin);
+}
+
 async function main() {
   if (!window.PowClient) {
     markLoadFailed();
@@ -11,6 +17,12 @@ async function main() {
   window.PowClient.once(document.querySelector("#retry"), "click", () => location.reload());
   if (navigator.cookieEnabled === false) {
     state("cookies");
+    return;
+  }
+  // The gateway found that this browser already holds every step, so no proof is needed.
+  if (window.POW_EMBEDDED && window.POW_VERIFIED) {
+    state("success");
+    notifyVerified();
     return;
   }
   state("preparing");
@@ -59,9 +71,7 @@ async function main() {
   }
   state("success");
   if (window.POW_EMBEDDED) {
-    const message = { type: `${window.POW_BRAND_ID}:verified` };
-    if (window.parent !== window) window.parent.postMessage(message, location.origin);
-    if (window.opener) window.opener.postMessage(message, location.origin);
+    notifyVerified();
   } else {
     // The delay lets the browser show the success state before the reload.
     setTimeout(() => location.reload(), 300);

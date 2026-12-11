@@ -170,8 +170,9 @@ A RandomX page rendered just before failure can receive HTTP 503 with
 `{"code":"work_unavailable"}`, `Retry-After: 1` and `Cache-Control: no-store`
 from `/api/challenge`. A pool WebSocket connection failure returns an error message
 with `code: "work_unavailable"`. On either path, the adapter reloads once per page
-URL to select the fallback. A second failure shows the `unavailable` state. A
-successful challenge clears the reload guard. Without `fallback`, RandomX work
+URL to select the fallback. An embedded challenge URL presents its steps again when it
+loads, so its reload also receives the fallback. A second failure shows the `unavailable`
+state. A successful challenge clears the reload guard. Without `fallback`, RandomX work
 fails with `work_unavailable` on both paths while every pool is unavailable.
 
 ### Pool selection

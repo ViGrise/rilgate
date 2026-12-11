@@ -198,25 +198,7 @@ pub async fn gate_with_client(
     .pow
     .resolve_steps(&decision)
     .map_err(ApiError::Internal)?;
-  let mut effective = required.clone();
-  if let Some(fallback) = &state.cfg.pow.randomx_fallback
-    && !state.pool.work_available()
-  {
-    for step in &mut effective {
-      let ChallengeStep::Pow(step) = step else {
-        continue;
-      };
-      if step.algorithm == PowAlgorithm::RandomX {
-        *step = PowStep {
-          algorithm: fallback.algorithm,
-          difficulty: fallback.difficulty,
-          verification: state.pow.verification(fallback.algorithm),
-          fallback_for: Some(rilgate_protocol::RANDOMX_FALLBACK.into()),
-        };
-      }
-    }
-  }
-  effective = effective_steps(state, &effective);
+  let effective = presented_steps(state, &required);
   let fallback = effective != required;
   let log = |action, presented| {
     log_decision(
@@ -278,23 +260,7 @@ pub async fn gate_with_client(
     headers,
     trusted_peer,
   };
-  let grants = cookie_value(headers, &state.cfg.pow.auth_cookie_name)
-    .and_then(
-      |token| match state.pow.verify_auth_token(token, &host, &binding) {
-        Ok(access) => Some(access.grants),
-        Err(error) => {
-          if error.downcast_ref::<BindingMismatch>().is_some() {
-            state
-              .metrics
-              .auth_binding_mismatches
-              .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            tracing::debug!(path = %uri.path(), "Authentication cookie does not match its binding");
-          }
-          None
-        }
-      },
-    )
-    .unwrap_or_default();
+  let grants = cookie_grants(state, headers, &host, &binding, uri.path());
   let Some(step) = first_unsatisfied(&required, &effective, &grants, &state.until_expiry) else {
     log(PolicyAction::Allow, None);
     return Ok(None);
@@ -374,6 +340,7 @@ pub async fn gate_with_client(
         headers,
         uri,
         json,
+        false,
         false,
         &open_graph,
         client_ip,
@@ -486,6 +453,58 @@ fn formatted_response(
     locale.parse().expect("Validated locale"),
   );
   out
+}
+
+/// The grants of the request's authentication cookie for `host`; none when the cookie is absent,
+/// invalid or bound to another client.
+pub(crate) fn cookie_grants(
+  state: &AppState,
+  headers: &HeaderMap,
+  host: &str,
+  binding: &BindingInput<'_>,
+  path: &str,
+) -> Vec<rilgate_protocol::Grant> {
+  cookie_value(headers, &state.cfg.pow.auth_cookie_name)
+    .and_then(
+      |token| match state.pow.verify_auth_token(token, host, binding) {
+        Ok(access) => Some(access.grants),
+        Err(error) => {
+          if error.downcast_ref::<BindingMismatch>().is_some() {
+            state
+              .metrics
+              .auth_binding_mismatches
+              .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            tracing::debug!(path = %path, "Authentication cookie does not match its binding");
+          }
+          None
+        }
+      },
+    )
+    .unwrap_or_default()
+}
+
+/// The steps to present for `required` now: RandomX steps become the configured fallback while
+/// every Stratum pool is unavailable, and unavailable hooks become their fallbacks.
+pub(crate) fn presented_steps(state: &AppState, required: &[ChallengeStep]) -> Vec<ChallengeStep> {
+  let mut steps = required.to_vec();
+  if let Some(fallback) = &state.cfg.pow.randomx_fallback
+    && !state.pool.work_available()
+  {
+    for step in &mut steps {
+      let ChallengeStep::Pow(step) = step else {
+        continue;
+      };
+      if step.algorithm == PowAlgorithm::RandomX {
+        *step = PowStep {
+          algorithm: fallback.algorithm,
+          difficulty: fallback.difficulty,
+          verification: state.pow.verification(fallback.algorithm),
+          fallback_for: Some(rilgate_protocol::RANDOMX_FALLBACK.into()),
+        };
+      }
+    }
+  }
+  effective_steps(state, &steps)
 }
 
 pub(crate) fn effective_steps(state: &AppState, required: &[ChallengeStep]) -> Vec<ChallengeStep> {
