@@ -563,7 +563,7 @@ Step fields are absent for non-challenge decisions.
 site URL. `site.brand_id` identifies client-visible names and defaults to `rilgate`.
 It accepts 1 to 32 lowercase ASCII letters, digits or hyphens, starts with a letter,
 and cannot end with a hyphen. It names the `<brand_id>-challenge` and
-`<brand_id>-challenge-url` headers, the `<brand_id>:verified` page message, browser
+`<brand_id>-challenge-url` headers, the `<brand_id>:state` and `<brand_id>:verified` page messages, browser
 storage keys and DOM attributes. When unset, `site.base_path` resolves to
 `/.well-known/<brand_id>`, `security.auth.cookie` to `<brand_id>_auth`, and
 `site.i18n.cookie` to `<brand_id>_lang`. Explicit values for these three settings

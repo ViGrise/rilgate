@@ -162,6 +162,20 @@
           !(currentState === "initializing" && jobHasPrevious)),
     );
   }
+  // An embedded page tells the page that framed or opened it which state it shows, so that page can
+  // keep the frame out of sight while the challenge solves itself and show it when the visitor has
+  // to start the check, retry, read why it stopped or answer a hook.
+  function announce(name, mode) {
+    if (!window.POW_EMBEDDED) return;
+    const message = {
+      type: `${window.POW_BRAND_ID}:state`,
+      state: name,
+      interactive: mode === "start" || mode === "retry" || mode === "none" || name === "hook",
+    };
+    if (window.parent && window.parent !== window)
+      window.parent.postMessage(message, location.origin);
+    if (window.opener) window.opener.postMessage(message, location.origin);
+  }
   function state(name, values) {
     currentState = name;
     if (name === "randomx" && jobReseeded) {
@@ -189,6 +203,7 @@
     }
     showStats();
     showJob();
+    announce(name, mode);
   }
   function currentStateName() {
     return currentState;

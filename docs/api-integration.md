@@ -143,16 +143,30 @@ the request host. The page supports same-origin framing and sets `frame-ancestor
 `X-Frame-Options: SAMEORIGIN` and `Referrer-Policy: no-referrer`. Exclude the short-lived token URL from application analytics.
 Redact query strings on this route in access logs.
 
-After the proof is verified and the authentication cookie is set, this page sends:
+The embedded page sends two messages. Each time its state changes, it sends:
+
+```js
+{ type: "rilgate:state", state: "randomx", interactive: false }
+```
+
+`state` names the state that the page shows, such as `preparing`, `consent`, `randomx`,
+`failed` or `success`. `interactive` is `true` when the visitor must see or use the page:
+the RandomX start button (`consent`), an error with a retry, a state that cannot continue,
+such as an unsupported browser, or a hook. While it is `false`, the page solves the
+challenge without the visitor, so the application can keep the frame out of sight and show
+its own progress. Keep the frame rendered while it is hidden, for example with zero
+opacity: a frame with `display: none` can have its work slowed by the browser.
+
+After the proof is verified and the authentication cookie is set, the page sends:
 
 ```js
 { type: "rilgate:verified" }
 ```
 
-The `rilgate` part of the type follows [`site.brand_id`](configuration.md#site).
-It uses `postMessage` with its own origin as `targetOrigin`. It targets its parent iframe
-and, when present, its popup opener. The embedded page displays success without a reload
-or navigation of the original application.
+The `rilgate` part of both types follows [`site.brand_id`](configuration.md#site).
+The page uses `postMessage` with its own origin as `targetOrigin`. It targets its parent
+iframe and, when present, its popup opener. The embedded page displays success without a
+reload or navigation of the original application.
 
 The application's handler must check both the sender origin and window identity:
 

@@ -245,11 +245,46 @@ test("embedded completion notifies only the same-origin parent without reloading
   );
   await until(() => state.workers[0]?.request);
   state.workers[0].onmessage({ data: { type: "solved", nonce: "153" } });
-  await until(() => state.messages.length === 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(state.messages)), [
+  const verified = () =>
+    state.messages.filter((entry) => entry.message.type === "vigrise:verified");
+  await until(() => verified().length === 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(verified())), [
     { message: { type: "vigrise:verified" }, origin: "https://example.test" },
   ]);
   assert.equal(state.reloads(), 0);
+});
+
+test("an embedded page reports each state to its parent and needs no visitor while it solves", async () => {
+  const state = page(
+    async (url) => {
+      if (url.endsWith("verify")) return response({ receipt: "receipt" });
+      if (url.endsWith("exchange")) return response({ status: "ok" });
+      return challengeFetch(url);
+    },
+    false,
+    null,
+    true,
+  );
+  await until(() => state.workers[0]?.request);
+  state.workers[0].onmessage({ data: { type: "solved", nonce: "153" } });
+  await until(() => state.messages.some((entry) => entry.message.type === "vigrise:verified"));
+  const reports = state.messages.filter((entry) => entry.message.type === "vigrise:state");
+  assert.ok(reports.length > 0);
+  assert.ok(reports.every((entry) => entry.origin === "https://example.test"));
+  assert.ok(reports.every((entry) => entry.message.interactive === false));
+  assert.equal(reports.at(-1).message.state, "success");
+});
+
+test("a page outside a frame reports no state", async () => {
+  const state = page(async (url) => {
+    if (url.endsWith("verify")) return response({ receipt: "receipt" });
+    if (url.endsWith("exchange")) return response({ status: "ok" });
+    return challengeFetch(url);
+  });
+  await until(() => state.workers[0]?.request);
+  state.workers[0].onmessage({ data: { type: "solved", nonce: "153" } });
+  await until(() => state.reloads() === 1);
+  assert.equal(state.messages.length, 0);
 });
 
 test("completed fast proofs skip exchange when verify sets the cookie", async () => {
