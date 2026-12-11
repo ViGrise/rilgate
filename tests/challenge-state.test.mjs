@@ -182,16 +182,11 @@ test("a cookie that does not reach the gateway shows the cookies state", async (
           reloads++;
         },
       };
-      context.window.parent = {
-        postMessage() {
-          messages++;
-        },
+      const countVerified = (message) => {
+        if (message.type.endsWith(":verified")) messages++;
       };
-      context.window.opener = {
-        postMessage() {
-          messages++;
-        },
-      };
+      context.window.parent = { postMessage: countVerified };
+      context.window.opener = { postMessage: countVerified };
       client.jsonFetch = async (url) => {
         fetches++;
         return url.endsWith("/api/session") ? { authenticated: false } : {};
@@ -608,4 +603,31 @@ test("next presentation runs the second adapter with its token and step label", 
   );
   assert.equal(elements.get("#step").textContent, "Step 2 of 2");
   assert.equal(elements.get("#step").hidden, false);
+});
+
+test("an embedded page asks for the visitor when it waits for a start, a retry or a hook", () => {
+  const messages = [];
+  const { client } = page(
+    ["status", "randomx-start", "retry"],
+    { embedded: true, brand_id: "rilgate" },
+    {
+      window: {
+        addEventListener() {},
+        parent: { postMessage: (message, origin) => messages.push({ message, origin }) },
+      },
+      location: { origin: "https://example.test" },
+    },
+  );
+  const reported = (name) => {
+    messages.length = 0;
+    client.state(name);
+    return messages.map((entry) => [entry.message.state, entry.message.interactive, entry.origin]);
+  };
+  assert.deepEqual(reported("randomx"), [["randomx", false, "https://example.test"]]);
+  assert.deepEqual(reported("consent"), [["consent", true, "https://example.test"]]);
+  assert.deepEqual(reported("failed"), [["failed", true, "https://example.test"]]);
+  assert.deepEqual(reported("unsupported"), [["unsupported", true, "https://example.test"]]);
+  assert.deepEqual(reported("hook"), [["hook", true, "https://example.test"]]);
+  assert.deepEqual(reported("success"), [["success", false, "https://example.test"]]);
+  assert.equal(messages[0].message.type, "rilgate:state");
 });
