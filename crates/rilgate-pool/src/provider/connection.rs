@@ -14,6 +14,8 @@ struct PoolState {
   connected: u64,
   failed: u64,
   failover: u64,
+  probes_ok: u64,
+  probes_failed: u64,
 }
 
 pub(super) struct Connections {
@@ -210,6 +212,34 @@ impl Connections {
     Err(super::AllPoolsUnavailable.into())
   }
 
+  /// Connects to and logs in to every pool once, as a request would, and records the outcome.
+  /// A pool that fails enters cooldown, so requests use the fallback while it stays down; a pool
+  /// that answers leaves cooldown, so requests use it again as soon as it recovers.
+  pub async fn probe(&self, difficulty: u64) {
+    for (index, pool) in self.config.pools.iter().enumerate() {
+      let deadline = Instant::now() + self.config.failover_timeout;
+      let result = self.attempt(index, difficulty, deadline).await;
+      let mut states = self.states.lock().unwrap_or_else(|e| e.into_inner());
+      let state = &mut states[index];
+      match result {
+        Ok(Some(_session)) => {
+          state.probes_ok += 1;
+          if state.failed_at.take().is_some() {
+            tracing::info!(pool = %pool.name, "Stratum pool probe succeeded; pool available again");
+          }
+        }
+        Ok(None) => {}
+        Err(error) => {
+          state.probes_failed += 1;
+          if state.failed_at.is_none() {
+            tracing::warn!(pool = %pool.name, error = %format!("{error:#}"), "Stratum pool probe failed; pool in cooldown");
+          }
+          state.failed_at = Some(Instant::now());
+        }
+      }
+    }
+  }
+
   pub async fn readiness(&self, timeout: Duration) -> Vec<(String, bool)> {
     let mut results: Vec<_> = self
       .config
@@ -256,6 +286,16 @@ impl Connections {
         let _ = writeln!(
           text,
           "rilgate_stratum_pool_connections_total{{pool=\"{}\",outcome=\"{outcome}\"}} {value}",
+          pool.name
+        );
+      }
+    }
+    text.push_str("# TYPE rilgate_stratum_pool_probes_total counter\n");
+    for (pool, state) in self.config.pools.iter().zip(states.iter()) {
+      for (outcome, value) in [("ok", state.probes_ok), ("failed", state.probes_failed)] {
+        let _ = writeln!(
+          text,
+          "rilgate_stratum_pool_probes_total{{pool=\"{}\",outcome=\"{outcome}\"}} {value}",
           pool.name
         );
       }
@@ -340,6 +380,7 @@ mod tests {
         .collect(),
       proxies: vec![],
       cooldown: Duration::from_secs(30),
+      probe_interval: None,
       agent: "test".into(),
       connect_timeout: Duration::from_secs(1),
       submit_timeout: Duration::from_secs(1),
@@ -464,5 +505,46 @@ mod tests {
     assert!(connections.states.lock().unwrap()[0].failed_at.is_some());
     server.await.unwrap();
     hanging.abort();
+  }
+
+  #[tokio::test]
+  async fn probes_mark_a_down_pool_and_release_it_once_it_answers() {
+    let reserved = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = reserved.local_addr().unwrap();
+    drop(reserved);
+    let mut config = config(address.port());
+    config.pools.truncate(1);
+    let connections = Connections::new(config).unwrap();
+    connections.probe(1000).await;
+    assert!(
+      !connections.work_available(),
+      "a refused probe puts the only pool in cooldown without a request"
+    );
+    let listener = TcpListener::bind(address).await.unwrap();
+    let server = tokio::spawn(async move {
+      let (mut stream, _) = listener.accept().await.unwrap();
+      let mut byte = [0];
+      while {
+        stream.read_exact(&mut byte).await.unwrap();
+        byte[0] != b'\n'
+      } {}
+      let response = format!(
+        "{{\"id\":1,\"result\":{{\"id\":\"probe\",\"job\":{{\"blob\":\"{}\",\"job_id\":\"job\",\"seed_hash\":\"{}\",\"target\":\"ffffffff\",\"algo\":\"rx/0\"}}}}}}\n",
+        "00".repeat(64),
+        "ab".repeat(32)
+      );
+      stream.write_all(response.as_bytes()).await.unwrap();
+    });
+    connections.probe(1000).await;
+    assert!(
+      connections.work_available(),
+      "a pool that logs in again leaves cooldown before it expires"
+    );
+    server.await.unwrap();
+    assert!(
+      connections
+        .metrics()
+        .contains("rilgate_stratum_pool_probes_total{pool=\"pool0\",outcome=\"failed\"} 1")
+    );
   }
 }

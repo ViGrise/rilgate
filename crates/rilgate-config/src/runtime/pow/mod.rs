@@ -20,6 +20,7 @@ pub struct BrowserConfig {
 pub struct RandomXFallback {
   pub algorithm: PowAlgorithm,
   pub difficulty: u64,
+  pub grant: rilgate_challenge::FallbackGrant,
 }
 
 #[derive(Debug, Clone)]

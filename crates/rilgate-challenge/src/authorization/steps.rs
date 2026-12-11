@@ -1,4 +1,4 @@
-use rilgate_protocol::{ChallengeStep, Grant, PowAlgorithm};
+use rilgate_protocol::{ChallengeStep, Grant, PowAlgorithm, RANDOMX_FALLBACK};
 
 pub fn satisfies(
   step: &ChallengeStep,
@@ -19,6 +19,14 @@ pub fn satisfies(
   let Grant::Pow(grant) = grant else {
     return false;
   };
+  // A grant earned while RandomX work was unavailable stands in for RandomX only when the
+  // fallback policy keeps it until its own expiry.
+  if step.algorithm == PowAlgorithm::RandomX
+    && grant.fallback_for.as_deref() == Some(RANDOMX_FALLBACK)
+    && until_expiry.contains(RANDOMX_FALLBACK)
+  {
+    return true;
+  }
   (step.algorithm == PowAlgorithm::Refresh && grant.algorithm != PowAlgorithm::Refresh)
     || (step.algorithm == grant.algorithm
       && step.verification == grant.verification
@@ -129,5 +137,18 @@ mod tests {
     }
     assert!(!satisfies(&step, &grant, &Default::default()));
     assert!(satisfies(&step, &grant, &["captcha".into()].into()));
+  }
+  #[test]
+  fn only_a_tagged_randomx_fallback_grant_outlives_the_outage() {
+    let randomx = step(PowAlgorithm::RandomX, 1000);
+    let until_expiry = [RANDOMX_FALLBACK.to_string()].into();
+    let plain = grant(PowAlgorithm::Fast, 64);
+    let mut tagged = grant(PowAlgorithm::Fast, 2);
+    if let Grant::Pow(g) = &mut tagged {
+      g.fallback_for = Some(RANDOMX_FALLBACK.into());
+    }
+    assert!(!satisfies(&randomx, &plain, &until_expiry));
+    assert!(!satisfies(&randomx, &tagged, &Default::default()));
+    assert!(satisfies(&randomx, &tagged, &until_expiry));
   }
 }

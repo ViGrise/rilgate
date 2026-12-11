@@ -599,11 +599,12 @@ async fn transport_and_login_each_have_a_full_connect_timeout() {
 }
 
 #[tokio::test]
-async fn randomx_fallback_cookie_expires_when_pool_work_can_resume() {
+async fn randomx_fallback_cookie_follows_its_grant_policy_when_pool_work_can_resume() {
   use axum::{
     body::{Body, to_bytes},
     http::Request,
   };
+  use rilgate_challenge::FallbackGrant;
   use rilgate_config::{PowAlgorithm, RandomXFallback};
   use rilgate_test_utils::gateway as app;
   use std::sync::Arc;
@@ -623,7 +624,12 @@ async fn randomx_fallback_cookie_expires_when_pool_work_can_resume() {
       });
     }
   });
-  for fallback in [true, false] {
+  for grant in [
+    Some(FallbackGrant::WhileUnavailable),
+    Some(FallbackGrant::UntilExpiry),
+    None,
+  ] {
+    let fallback = grant.is_some();
     let reserved = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = reserved.local_addr().unwrap();
     drop(reserved);
@@ -639,10 +645,11 @@ async fn randomx_fallback_cookie_expires_when_pool_work_can_resume() {
       .unwrap();
     choice.algorithm = Some(PowAlgorithm::RandomX);
     choice.difficulty = Some(1000);
-    if fallback {
+    if let Some(grant) = grant {
       config.pow.randomx_fallback = Some(RandomXFallback {
         algorithm: PowAlgorithm::Fast,
         difficulty: 2,
+        grant,
       });
     }
     let router = app::router(cfg).await.unwrap();
@@ -749,7 +756,7 @@ async fn randomx_fallback_cookie_expires_when_pool_work_can_resume() {
         .unwrap()
       })
       .unwrap();
-    let verified = router.clone().oneshot(request("/.well-known/test-pow/api/verify").method("POST").header("content-type", "application/json").body(Body::from(json!({"challenge_token": challenge["challenge_token"], "nonce": nonce, "set_cookie": true}).to_string())).unwrap()).await.unwrap();
+    let verified = router.clone().oneshot(request("/.well-known/test-pow/api/verify").method("POST").header("content-type", "application/json").body(Body::from(json!({"challenge_token": challenge["challenge_token"], "nonce": nonce, "set_cookie": true, "presentation_token": body["challenge"]["token"]}).to_string())).unwrap()).await.unwrap();
     assert_eq!(verified.status(), 200);
     let cookie = verified.headers()["set-cookie"]
       .to_str()
@@ -786,14 +793,22 @@ async fn randomx_fallback_cookie_expires_when_pool_work_can_resume() {
       )
       .await
       .unwrap();
-    let html = String::from_utf8(
-      to_bytes(recovered.into_body(), 100000)
-        .await
-        .unwrap()
-        .to_vec(),
-    )
-    .unwrap();
-    assert!(html.contains("\"algorithm\":\"randomx\""));
+    if grant == Some(FallbackGrant::UntilExpiry) {
+      assert_eq!(
+        to_bytes(recovered.into_body(), 100000).await.unwrap(),
+        "ok",
+        "an until_expiry fallback cookie reaches the upstream after the pool recovers"
+      );
+    } else {
+      let html = String::from_utf8(
+        to_bytes(recovered.into_body(), 100000)
+          .await
+          .unwrap()
+          .to_vec(),
+      )
+      .unwrap();
+      assert!(html.contains("\"algorithm\":\"randomx\""));
+    }
     let metrics = client
       .get(format!(
         "http://{}/api/metrics",

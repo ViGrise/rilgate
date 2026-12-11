@@ -53,14 +53,7 @@ impl Document {
                 f.difficulty,
               )
             }),
-            fallback_grant: match hook.unavailable.grant {
-              rilgate_challenge_hooks::definition::FallbackGrant::WhileUnavailable => {
-                rilgate_challenge::FallbackGrant::WhileUnavailable
-              }
-              rilgate_challenge_hooks::definition::FallbackGrant::UntilExpiry => {
-                rilgate_challenge::FallbackGrant::UntilExpiry
-              }
-            },
+            fallback_grant: fallback_grant(hook.unavailable.grant),
           },
         )
       })
@@ -107,5 +100,19 @@ fn prune(value: &mut serde_yaml_ng::Value, default: &serde_yaml_ng::Value) {
       }
       true
     });
+  }
+}
+
+/// How long a grant earned from a fallback challenge stays valid.
+pub(super) fn fallback_grant(
+  grant: rilgate_challenge_hooks::definition::FallbackGrant,
+) -> rilgate_challenge::FallbackGrant {
+  match grant {
+    rilgate_challenge_hooks::definition::FallbackGrant::WhileUnavailable => {
+      rilgate_challenge::FallbackGrant::WhileUnavailable
+    }
+    rilgate_challenge_hooks::definition::FallbackGrant::UntilExpiry => {
+      rilgate_challenge::FallbackGrant::UntilExpiry
+    }
   }
 }

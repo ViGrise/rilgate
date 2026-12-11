@@ -74,6 +74,7 @@ impl Document {
       proxies: pool.proxies.clone(),
       failover_timeout: pool.failover.timeout.0,
       cooldown: pool.failover.cooldown.0,
+      probe_interval: pool.failover.probe_interval.map(|interval| interval.0),
       agent: pool.agent.clone(),
       connect_timeout: pool.timeout.connect.0,
       submit_timeout: pool.timeout.submit.0,
@@ -109,6 +110,7 @@ impl Document {
               anyhow::anyhow!("pow.algorithms.randomx.fallback.algorithm: expected fast or hashwx")
             })?,
             difficulty: fallback.difficulty,
+            grant: super::fallback_grant(fallback.grant),
           })
         })
         .transpose()?,
