@@ -129,6 +129,26 @@ impl StratumPoolProvider {
     self.connections.work_available()
   }
 
+  /// Probes every pool at `failover.probe_interval` until the provider is dropped. Does nothing
+  /// when the interval is unset. `difficulty` fills the login template of each probe.
+  pub fn spawn_probes(&self, difficulty: u64) {
+    let Some(interval) = self.config.probe_interval else {
+      return;
+    };
+    let connections = Arc::downgrade(&self.connections);
+    tokio::spawn(async move {
+      let mut ticks = tokio::time::interval(interval);
+      ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+      loop {
+        ticks.tick().await;
+        let Some(connections) = connections.upgrade() else {
+          return;
+        };
+        connections.probe(difficulty).await;
+      }
+    });
+  }
+
   pub fn connection_metrics(&self) -> String {
     self.connections.metrics()
   }

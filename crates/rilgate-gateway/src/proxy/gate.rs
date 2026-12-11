@@ -211,7 +211,7 @@ pub async fn gate_with_client(
           algorithm: fallback.algorithm,
           difficulty: fallback.difficulty,
           verification: state.pow.verification(fallback.algorithm),
-          fallback_for: None,
+          fallback_for: Some(rilgate_protocol::RANDOMX_FALLBACK.into()),
         };
       }
     }

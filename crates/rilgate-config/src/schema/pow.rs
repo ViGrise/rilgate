@@ -240,12 +240,14 @@ impl Default for Login {
 pub struct Failover {
   pub timeout: Time,
   pub cooldown: Time,
+  pub probe_interval: Option<Time>,
 }
 impl Default for Failover {
   fn default() -> Self {
     Self {
       timeout: Time::seconds(15),
       cooldown: Time::seconds(30),
+      probe_interval: None,
     }
   }
 }
@@ -424,4 +426,6 @@ impl Default for HashWxDifficulty {
 pub struct Fallback {
   pub algorithm: String,
   pub difficulty: u64,
+  #[serde(default)]
+  pub grant: super::challenge_hooks::FallbackGrant,
 }

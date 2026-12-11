@@ -1,6 +1,10 @@
 use crate::{PowAlgorithm, PowVerification};
 use serde::{Deserialize, Serialize};
 
+/// The `fallback_for` value of a step that replaces RandomX while every Stratum pool is
+/// unavailable. Hook names cannot contain `:`, so it never names a hook.
+pub const RANDOMX_FALLBACK: &str = "pow:randomx";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PowStep {
   pub algorithm: PowAlgorithm,

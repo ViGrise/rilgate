@@ -782,6 +782,17 @@ the next pool. If all entries of a list are in cooldown, the gateway tries them
 in order. `timeout.connect` limits the transport phase and the login round trip
 separately. The transport phase includes TCP, proxy and TLS handshakes.
 
+`failover.probe_interval` is unset by default, so only requests try pools. Set it to
+`1s` to `10m` to connect to and log in to every pool in the background at that interval.
+A failed probe starts the same cooldown as a failed request, and a successful probe
+ends the cooldown of that pool. Keep the interval below `failover.cooldown`, so a pool
+that stays down stays in cooldown and requests do not wait for it. Each probe opens one
+connection to each pool, so check the connection limits of public pools. The probe login
+uses `pow.algorithms.randomx.difficulty.base`. Counters are
+`rilgate_stratum_pool_probes_total{pool,outcome}` with `ok` and `failed` outcomes. Use
+`--pow-stratum-pool-failover-probe-interval` or
+`RILGATE_POW_STRATUM_POOL_FAILOVER_PROBE_INTERVAL` to set it.
+
 `failover.timeout` limits the total connection time across all pools and proxies,
 including login. It defaults to `15s` and accepts `1s` to `5m`. It must be at least
 `timeout.connect`. Each phase uses the smaller of its timeout and the time left.

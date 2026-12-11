@@ -11,6 +11,8 @@ pub struct StratumPoolConfig {
   pub pools: Vec<rilgate_stratum::StratumConfig>,
   pub failover_timeout: std::time::Duration,
   pub cooldown: std::time::Duration,
+  /// How often every pool is tried in the background; `None` tries pools only for requests.
+  pub probe_interval: Option<std::time::Duration>,
   pub agent: String,
   pub connect_timeout: std::time::Duration,
   pub submit_timeout: std::time::Duration,
@@ -66,6 +68,13 @@ impl StratumPoolConfig {
       (std::time::Duration::from_secs(1)..=std::time::Duration::from_secs(600))
         .contains(&self.cooldown),
       "pow.stratum_pool.failover.cooldown: expected 1s to 10m"
+    );
+    anyhow::ensure!(
+      self.probe_interval.is_none_or(|interval| {
+        (std::time::Duration::from_secs(1)..=std::time::Duration::from_secs(600))
+          .contains(&interval)
+      }),
+      "pow.stratum_pool.failover.probe_interval: expected 1s to 10m"
     );
     anyhow::ensure!(
       (std::time::Duration::from_secs(1)..=std::time::Duration::from_secs(300))

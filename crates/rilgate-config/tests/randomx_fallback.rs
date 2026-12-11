@@ -69,3 +69,22 @@ fn pool_share_accepts_fast_fallback() {
   );
   parse(&yaml).unwrap().resolve().unwrap();
 }
+
+#[test]
+fn fallback_grant_defaults_to_the_outage_and_can_last_until_expiry() {
+  let grant = |extra: &str| {
+    let yaml = format!(
+      "{BASE}pow:\n  stratum_pool: {{}}\n  algorithms:\n    randomx:\n      fallback: {{algorithm: fast, difficulty: 4{extra}}}\n"
+    );
+    let config = parse(&yaml).unwrap().resolve().unwrap();
+    config.pow.randomx_fallback.as_ref().unwrap().grant
+  };
+  assert_eq!(
+    grant(""),
+    rilgate_challenge::FallbackGrant::WhileUnavailable
+  );
+  assert_eq!(
+    grant(", grant: until_expiry"),
+    rilgate_challenge::FallbackGrant::UntilExpiry
+  );
+}

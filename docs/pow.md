@@ -124,8 +124,8 @@ Select how Rilgate accepts RandomX proofs with
 ### When every pool is unavailable
 
 `pow.algorithms.randomx.fallback` is optional and absent by default. It works in
-both verification modes. Configure both fields to serve another challenge
-while every Stratum pool is in its failure cooldown:
+both verification modes. Configure `algorithm` and `difficulty` to serve another
+challenge while every Stratum pool is in its failure cooldown:
 
 ```yaml
 pow:
@@ -134,6 +134,7 @@ pow:
       fallback:
         algorithm: fast
         difficulty: 4
+        grant: until_expiry
 ```
 
 The algorithm must be `fast` or an enabled `hashwx`. Its backend validates the
@@ -144,10 +145,26 @@ difficulty. Both flags or environment variables must be supplied together:
 `RILGATE_POW_ALGORITHMS_RANDOMX_FALLBACK_DIFFICULTY`.
 
 The gate selects the solver before rendering the page or JSON challenge response.
-A cookie satisfying the RandomX policy still passes during an outage. A fallback
-cookie passes only while fallback is active, with the same verification mode, host and
-binding checks and at least the configured fallback difficulty. When a pool becomes
-eligible again, that cookie receives a RandomX challenge.
+A cookie satisfying the RandomX policy still passes during an outage. A cookie earned
+from the fallback challenge carries a fallback label and keeps the same verification
+mode, host and binding checks and at least the configured fallback difficulty.
+`grant` sets how long it satisfies a RandomX step:
+
+| `grant` | Fallback cookie |
+| --- | --- |
+| `while_unavailable` (default) | Passes only while the fallback is active. When a pool becomes eligible again, the cookie receives a RandomX challenge. |
+| `until_expiry` | Passes until the cookie expires, also after a pool recovers. Use it when a pool can fail repeatedly, so visitors do not solve again at each recovery. |
+
+A cookie from a regular `fast` or `hashwx` challenge has no fallback label, so it never
+satisfies a RandomX step. Use `--pow-algorithms-randomx-fallback-grant` or
+`RILGATE_POW_ALGORITHMS_RANDOMX_FALLBACK_GRANT` to set `grant`.
+
+A pool enters its failure cooldown when a connection or login fails, and becomes
+eligible again when the cooldown ends. Without background probes, only requests try
+pools, so the first RandomX request after each cooldown waits for the failed attempt.
+Set [`pow.stratum_pool.failover.probe_interval`](configuration.md#stratum-pools-and-proxies)
+to try every pool in the background: a pool that stays down then stays in cooldown,
+and a pool that recovers becomes eligible at the next probe.
 
 A RandomX page rendered just before failure can receive HTTP 503 with
 `{"code":"work_unavailable"}`, `Retry-After: 1` and `Cache-Control: no-store`

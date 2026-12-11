@@ -31,6 +31,14 @@ pub async fn build(
     .iter()
     .filter(|(_, h)| h.fallback_grant == rilgate_challenge::FallbackGrant::UntilExpiry)
     .map(|(name, _)| name.clone())
+    .chain(
+      cfg
+        .pow
+        .randomx_fallback
+        .as_ref()
+        .filter(|f| f.grant == rilgate_challenge::FallbackGrant::UntilExpiry)
+        .map(|_| rilgate_protocol::RANDOMX_FALLBACK.to_string()),
+    )
     .collect();
   Ok(Gateway::new(AppState {
     trap_signer: rilgate_crypto::token::TokenSigner::rotating(
