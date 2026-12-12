@@ -3,8 +3,9 @@ when:
   all:
     - client_ip:
         in_sets: [google-common-crawlers]
-    # Google-InspectionTool (Search Console URL Inspection and Rich Results Test) shares
-    # Googlebot's network and its User-Agent has no documentation URL.
+    # Googlebot-Image (which also fetches favicons), Googlebot-Video, Googlebot-News and
+    # Google-InspectionTool (Search Console URL Inspection and Rich Results Test) share
+    # Googlebot's network and their User-Agents have no documentation URL.
     - user_agent:
-        regex: '\+http://www\.google\.com/bot\.html|Google-InspectionTool/'
+        regex: '\+http://www\.google\.com/bot\.html|Googlebot-(?:Image|Video|News)|Google-InspectionTool/'
 action: allow
