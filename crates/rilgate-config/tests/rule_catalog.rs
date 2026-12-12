@@ -9,6 +9,8 @@ fn verified_crawler_rules_require_both_crawler_network_and_matching_user_agent()
       "google-common-crawlers",
       &[
         "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+        "Googlebot-Image/1.0",
+        "Googlebot-Video/1.0",
         "Mozilla/5.0 (compatible; Google-InspectionTool/1.0)",
         "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.204 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0)",
       ][..],
