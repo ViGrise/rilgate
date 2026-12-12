@@ -9,6 +9,7 @@ pub fn render_challenge_page(
   json: bool,
   embedded: bool,
   verified: bool,
+  retry_after: Option<u64>,
   open_graph: &[rilgate_web::templates::context::OpenGraphTag],
   client_ip: Option<std::net::IpAddr>,
 ) -> (String, String, Option<String>) {
@@ -35,6 +36,7 @@ pub fn render_challenge_page(
     url: challenge_url(&snapshot.config.base_path, &issued.token),
     embedded,
     verified,
+    retry_after,
     step: issued.claims.step + 1,
     steps: issued.claims.steps.len(),
     method: if hook.is_some() { "hook" } else { "pow" }.into(),
@@ -104,14 +106,7 @@ pub(crate) fn challenge_page(
   binding: &rilgate_challenge::authorization::binding::BindingInput<'_>,
 ) -> Result<crate::transport::response::Response, crate::transport::errors::ApiError> {
   use crate::transport::errors::ApiError;
-  let token = uri
-    .query()
-    .and_then(|query| {
-      url::form_urlencoded::parse(query.as_bytes())
-        .find(|(key, _)| key == "presentation_token")
-        .map(|(_, value)| value.into_owned())
-    })
-    .filter(|token| token.len() <= 16384)
+  let token = presentation_token(uri)
     .ok_or_else(|| ApiError::InvalidRequest("Missing or oversized presentation_token".into()))?;
   let host = request_host(headers, uri);
   let claims = state
@@ -154,10 +149,79 @@ pub(crate) fn challenge_page(
     false,
     true,
     verified,
+    None,
     &[],
     client_ip,
   );
-  let mut out = crate::proxy::gate::page_response(http::StatusCode::OK, html, locale, head, policy);
+  Ok(frame_response(crate::proxy::gate::page_response(
+    http::StatusCode::OK,
+    html,
+    locale,
+    head,
+    policy,
+  )))
+}
+
+/// Answers a challenge frame over the proof API quota with the challenge page in its limited
+/// state, which reports that state to the embedding page and loads again after `seconds`. A
+/// client that asks for JSON, or a request without a valid presentation token, gets `None` and
+/// the JSON error.
+pub(crate) fn challenge_page_rate_limited(
+  state: &AppState,
+  headers: &HeaderMap,
+  uri: &Uri,
+  seconds: u64,
+  head: bool,
+  client_ip: Option<std::net::IpAddr>,
+) -> Option<crate::transport::response::Response> {
+  if crate::web::negotiation::wants_json(&state.cfg.web.responses, headers, uri.path()) {
+    return None;
+  }
+  let token = presentation_token(uri)?;
+  let claims = state
+    .pow
+    .verify_presentation(&token, &request_host(headers, uri))
+    .ok()?;
+  let (html, locale, policy) = render_challenge_page(
+    state,
+    rilgate_challenge::IssuedToken { token, claims },
+    headers,
+    uri,
+    false,
+    true,
+    false,
+    Some(seconds),
+    &[],
+    client_ip,
+  );
+  let mut out = frame_response(crate::proxy::gate::page_response(
+    http::StatusCode::TOO_MANY_REQUESTS,
+    html,
+    locale,
+    head,
+    policy,
+  ));
+  out
+    .headers_mut()
+    .insert(http::header::RETRY_AFTER, HeaderValue::from(seconds));
+  Some(out)
+}
+
+fn presentation_token(uri: &Uri) -> Option<String> {
+  uri
+    .query()
+    .and_then(|query| {
+      url::form_urlencoded::parse(query.as_bytes())
+        .find(|(key, _)| key == "presentation_token")
+        .map(|(_, value)| value.into_owned())
+    })
+    .filter(|token| token.len() <= 16384)
+}
+
+/// Adds the headers that keep a challenge page to frames of its own origin.
+fn frame_response(
+  mut out: crate::transport::response::Response,
+) -> crate::transport::response::Response {
   if !out.headers().contains_key("content-security-policy") {
     out.headers_mut().insert(
       "content-security-policy",
@@ -170,7 +234,7 @@ pub(crate) fn challenge_page(
   out
     .headers_mut()
     .insert("referrer-policy", HeaderValue::from_static("no-referrer"));
-  Ok(out)
+  out
 }
 
 pub(crate) fn negotiate_locale(

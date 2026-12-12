@@ -342,6 +342,7 @@ pub async fn gate_with_client(
         json,
         false,
         false,
+        None,
         &open_graph,
         client_ip,
       )

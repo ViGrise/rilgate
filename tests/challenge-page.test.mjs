@@ -216,6 +216,32 @@ test("a rate limit without a delay shows the retry action", async () => {
   assert.equal(state.reloads(), 0);
 });
 
+test("a rate-limited embedded page reports the limited state and reloads after the delay", async () => {
+  const delayed = [];
+  const state = page(
+    async () => {
+      throw new Error("no request expected");
+    },
+    false,
+    null,
+    true,
+    (callback, delay) => {
+      if (delay === 30000) return delayed.push(callback);
+      return setTimeout(callback, delay);
+    },
+    { retry_after: 30 },
+  );
+  await until(() => state.element("#status").textContent.includes("Try again in 30 seconds"));
+  const reports = state.messages.filter((entry) => entry.message.type === "vigrise:state");
+  assert.equal(reports.at(-1).message.state, "limited");
+  assert.equal(reports.at(-1).message.interactive, true);
+  assert.equal(state.requests.length, 0);
+  assert.equal(state.workers.length, 0);
+  assert.equal(state.reloads(), 0);
+  for (const callback of delayed) callback();
+  assert.equal(state.reloads(), 1);
+});
+
 test("server-rendered translations localize state messages", async () => {
   const state = page(
     async (url) => {

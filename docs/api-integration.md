@@ -161,7 +161,10 @@ Each load of the embedded page presents its steps again: a RandomX step becomes 
 configured fallback while every pool is unavailable, and an unavailable hook becomes its
 fallback, as on the protected path. When the authentication cookie already satisfies the
 steps, for example after another tab completed them, the page sends `rilgate:verified`
-without a new proof.
+without a new proof. When the client is over its
+[proof API quota](gateway.md#proof-api-rate-limits), the page loads with status `429` in the
+`limited` state, which is interactive, and loads again after the `Retry-After` delay. A request
+for the page that asks for JSON gets the JSON error.
 
 After the proof is verified and the authentication cookie is set, the page sends:
 

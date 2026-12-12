@@ -268,7 +268,9 @@ The global work bucket is charged after signed token validation for challenge is
 proof verification, hook verification (including callbacks), and WebSocket job admission.
 Eligible WebSocket share submissions also consume a global work unit. Session, page,
 exchange and refresh requests use only the client bucket. Rejected requests return `429`, `Retry-After`, and
-`Cache-Control: no-store`. Client configuration, operational endpoints, assets, and application proxy
+`Cache-Control: no-store`, with a JSON error body. A rejected refresh URL returns the refresh
+page instead, and a rejected challenge page that accepts HTML returns the challenge page in its
+`limited` state; both pages load the same URL again after the delay. Client configuration, operational endpoints, assets, and application proxy
 traffic do not use this proof quota. All requests remain subject to connection and
 request concurrency limits.
 
