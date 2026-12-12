@@ -2,7 +2,7 @@ use rilgate_test_utils::gateway as app;
 mod common;
 
 use axum::{
-  body::Body,
+  body::{Body, to_bytes},
   extract::ConnectInfo,
   http::{Request, StatusCode},
 };
@@ -313,5 +313,79 @@ async fn invalid_tokens_do_not_consume_work_quota() {
       .unwrap()
       .status(),
     StatusCode::OK
+  );
+}
+
+#[tokio::test]
+async fn a_rate_limited_challenge_frame_gets_the_limited_page_unless_it_asks_for_json() {
+  let mut cfg = common::config();
+  let limit = &mut Arc::get_mut(&mut cfg).unwrap().pow.rate_limit;
+  limit.client_burst = 1;
+  limit.client_refill_per_second = 0.001;
+  let router = app::router(cfg).await.unwrap();
+  let get = |uri: String, accept: &'static str| {
+    let mut request = Request::builder()
+      .uri(uri)
+      .header("host", "example.test")
+      .header("accept", accept)
+      .body(Body::empty())
+      .unwrap();
+    request.extensions_mut().insert(ConnectInfo(SocketAddr::new(
+      "127.0.0.1".parse().unwrap(),
+      12345,
+    )));
+    router.clone().oneshot(request)
+  };
+  let html = "text/html,application/xhtml+xml,*/*;q=0.8";
+  let bootstrap = |body: &str| -> serde_json::Value {
+    serde_json::from_str(
+      body
+        .split_once("id=\"pow-bootstrap\">")
+        .unwrap()
+        .1
+        .split_once("</script>")
+        .unwrap()
+        .0,
+    )
+    .unwrap()
+  };
+  let protected = get("/protected".into(), html).await.unwrap();
+  let body = to_bytes(protected.into_body(), 1_000_000).await.unwrap();
+  let token = bootstrap(std::str::from_utf8(&body).unwrap())["presentation_token"]
+    .as_str()
+    .unwrap()
+    .to_owned();
+  let url = format!("/.well-known/test-pow/challenge?presentation_token={token}");
+  assert_eq!(
+    get(url.clone(), html).await.unwrap().status(),
+    StatusCode::OK
+  );
+
+  let limited = get(url.clone(), html).await.unwrap();
+  assert_eq!(limited.status(), StatusCode::TOO_MANY_REQUESTS);
+  assert!(
+    limited.headers()["content-type"]
+      .to_str()
+      .unwrap()
+      .starts_with("text/html")
+  );
+  assert_eq!(limited.headers()["x-frame-options"], "SAMEORIGIN");
+  let retry: u64 = limited.headers()["retry-after"]
+    .to_str()
+    .unwrap()
+    .parse()
+    .unwrap();
+  let body = to_bytes(limited.into_body(), 1_000_000).await.unwrap();
+  let page = bootstrap(std::str::from_utf8(&body).unwrap());
+  assert_eq!(page["retry_after"], retry);
+  assert_eq!(page["embedded"], true);
+
+  let json = get(url, "application/json").await.unwrap();
+  assert_eq!(json.status(), StatusCode::TOO_MANY_REQUESTS);
+  assert!(
+    json.headers()["content-type"]
+      .to_str()
+      .unwrap()
+      .starts_with("application/json")
   );
 }

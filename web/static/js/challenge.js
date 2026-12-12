@@ -19,6 +19,10 @@ async function main() {
     state("cookies");
     return;
   }
+  // The gateway served the page over the proof API quota; the page waits out the quota delay.
+  if (typeof window.POW_RETRY_AFTER === "number") {
+    throw window.PowClient.httpError(429, {}, String(window.POW_RETRY_AFTER));
+  }
   // The gateway found that this browser already holds every step, so no proof is needed.
   if (window.POW_EMBEDDED && window.POW_VERIFIED) {
     state("success");

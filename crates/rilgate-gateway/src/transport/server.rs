@@ -570,18 +570,21 @@ impl Handler {
       };
       client_ip = peer;
       if let Err(seconds) = self.state.limiter.check(peer) {
-        let page = (endpoint == Some(Endpoint::Refresh))
-          .then(|| {
-            handlers::refresh_rate_limited(
-              &self.state,
-              &headers,
-              &uri,
-              seconds,
-              method == Method::HEAD,
-              peer,
-            )
-          })
-          .flatten();
+        let head = method == Method::HEAD;
+        let page = match endpoint {
+          Some(Endpoint::Refresh) => {
+            handlers::refresh_rate_limited(&self.state, &headers, &uri, seconds, head, peer)
+          }
+          Some(Endpoint::ChallengePage) => crate::web::pages::challenge_page_rate_limited(
+            &self.state,
+            &headers,
+            &uri,
+            seconds,
+            head,
+            peer,
+          ),
+          _ => None,
+        };
         let mut out = page.unwrap_or_else(|| ApiError::RateLimited(seconds).into_response());
         out.headers_mut().insert(CACHE_CONTROL, NO_STORE);
         return Ok(Some(out));

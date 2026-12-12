@@ -111,6 +111,7 @@ fn write_bootstrap(
       "algorithm": challenge.algorithm,
       "embedded": challenge.embedded,
       "verified": challenge.verified,
+      "retry_after": challenge.retry_after,
       "step": challenge.step,
       "steps": challenge.steps,
       "method": challenge.method,

@@ -52,6 +52,8 @@ pub struct PublicChallengeInfo {
   pub embedded: bool,
   /// The visitor already holds every step this challenge asks for; the page reports it at once.
   pub verified: bool,
+  /// Seconds until the proof API quota allows this client again; the page waits them out.
+  pub retry_after: Option<u64>,
   pub step: usize,
   pub steps: usize,
   pub id: String,
@@ -70,6 +72,7 @@ impl Default for PublicChallengeInfo {
       url: String::new(),
       embedded: false,
       verified: false,
+      retry_after: None,
       method: "pow".into(),
       hook: None,
       step: 1,

@@ -241,27 +241,30 @@
     } catch (_) {
       body = {};
     }
-    if (code < 200 || code >= 300) {
-      const retryAfter = Number(retryHeader);
-      const retry =
-        // biome-ignore lint/suspicious/noGlobalIsFinite: Number.isFinite is unavailable in legacy browsers
-        code === 429 && isFinite(retryAfter) && retryAfter > 0
-          ? t("challenge.retry_after", " Try again in {seconds} seconds.", {
-              seconds: Math.ceil(retryAfter),
-            })
-          : "";
-      const error = new Error((body?.message || `HTTP ${code}`) + retry);
-      error.status = code;
-      error.code = body?.code;
-      error.body = body;
-      error.retryAfter = retry;
-      error.retryAfterSeconds =
-        retryHeader !== null && retryHeader !== undefined && retryHeader !== ""
-          ? retryAfter
-          : undefined;
-      throw error;
-    }
+    if (code < 200 || code >= 300) throw httpError(code, body, retryHeader);
     return body;
+  }
+
+  // The error for an HTTP failure; a 429 with a Retry-After delay carries that delay.
+  function httpError(code, body, retryHeader) {
+    const retryAfter = Number(retryHeader);
+    const retry =
+      // biome-ignore lint/suspicious/noGlobalIsFinite: Number.isFinite is unavailable in legacy browsers
+      code === 429 && isFinite(retryAfter) && retryAfter > 0
+        ? t("challenge.retry_after", " Try again in {seconds} seconds.", {
+            seconds: Math.ceil(retryAfter),
+          })
+        : "";
+    const error = new Error((body?.message || `HTTP ${code}`) + retry);
+    error.status = code;
+    error.code = body?.code;
+    error.body = body;
+    error.retryAfter = retry;
+    error.retryAfterSeconds =
+      retryHeader !== null && retryHeader !== undefined && retryHeader !== ""
+        ? retryAfter
+        : undefined;
+    return error;
   }
 
   function xhrFetch(url, options) {
@@ -604,6 +607,7 @@
     endpoint,
     asset,
     jsonFetch,
+    httpError,
     exchange,
     takeNext,
     setNext,
