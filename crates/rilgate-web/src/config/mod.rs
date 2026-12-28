@@ -56,6 +56,9 @@ pub struct LogoConfig {
   /// Replaces `image` when the browser asks for a dark color scheme.
   #[serde(skip_serializing_if = "Option::is_none")]
   pub dark_image: Option<String>,
+  /// The text alternative. The name of the site when it is absent.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub alt: Option<String>,
 }
 impl LogoConfig {
   /// The logo of the embedded pages, which have no files of the operator. Without the main
@@ -67,6 +70,7 @@ impl LogoConfig {
     Self {
       dark_image: image.as_ref().and_then(|_| external(&self.dark_image)),
       image,
+      alt: self.alt.clone(),
     }
   }
 

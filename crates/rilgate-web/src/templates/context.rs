@@ -15,6 +15,7 @@ pub struct PublicRilgateInfo {
   /// Absent when no logo is configured.
   pub logo_url: Option<String>,
   pub logo_dark_url: Option<String>,
+  pub logo_alt: String,
 }
 impl PublicRilgateInfo {
   pub fn new(config: &WebConfig, asset_revision: &str) -> Self {
@@ -36,6 +37,11 @@ impl PublicRilgateInfo {
       stylesheet_url: asset_url(&config.stylesheet_path),
       logo_url: config.logo.image.as_deref().map(asset_url),
       logo_dark_url: config.logo.dark_image.as_deref().map(asset_url),
+      logo_alt: config
+        .logo
+        .alt
+        .clone()
+        .unwrap_or_else(|| config.name.clone()),
       static_url,
     }
   }

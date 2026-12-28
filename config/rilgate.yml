@@ -383,6 +383,11 @@ server:
     #
     # dark_image:
 
+    # Text alternative for screen readers. Default: site.name. Set it when the
+    # logo names your website and the footer keeps the name of Rilgate.
+    #
+    # alt:
+
   # Hash-based Content Security Policy for HTML pages. External stylesheet and logo origins
   # are included automatically. JSON responses have no CSP header.
   #

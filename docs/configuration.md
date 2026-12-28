@@ -442,7 +442,7 @@ or overflow.
 | `server.decision_log` | `off`, log no policy decisions |
 | `server.request_timeout` | `30s` |
 | `site.name`, `.url`, `.brand_id`, `.base_path`, `.stylesheet` | `Rilgate`, `https://rilgate.com`, `rilgate`, `/.well-known/<brand_id>`, `css/rilgate.css` |
-| `site.logo.image`, `.dark_image` | none |
+| `site.logo.image`, `.dark_image`, `.alt` | none, none, `site.name` |
 | `site.resources.directory`, `.seed` | none, `if_empty` |
 | `site.resources.watch.enabled`, `.debounce` | `false`, `300ms` |
 | `site.templates.cache`, `.strict`, `.recursion_limit`, `.fuel` | `true`, `true`, `64`, `50000` |
@@ -587,8 +587,9 @@ site:
 - `image` is a path under `static/` of `site.resources.directory`, or an absolute HTTP or
   HTTPS URL. The example reads `/etc/rilgate/web/static/img/logo.svg`.
 - `dark_image` is optional. It replaces the logo when the browser uses a dark color scheme.
-- The logo is at most 220 pixels wide and 56 pixels high. `site.name` is its text
-  alternative.
+- `alt` is the text alternative for screen readers. It defaults to `site.name`. Set it when
+  the logo names your website and the footer keeps "Protected by Rilgate".
+- The logo is at most 220 pixels wide and 56 pixels high.
 - The Content Security Policy permits the origin of an external logo automatically. The
   address must load without a challenge, or the page shows no logo.
 - If a file is missing, `rilgate` reports it and uses the embedded pages without the logo.
