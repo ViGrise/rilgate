@@ -1,4 +1,4 @@
-use crate::{MAX_BODY_BYTES, MAX_REDIRECTS, REQUEST_TIMEOUT};
+use crate::{MAX_BODY_BYTES, MAX_REDIRECTS};
 use anyhow::{Context, Result, bail, ensure};
 use bytes::Bytes;
 use rilgate_policy::Validators;
@@ -32,9 +32,9 @@ pub struct FeedClient {
 }
 
 impl FeedClient {
-  pub fn new() -> Result<Self> {
+  pub fn new(timeout: std::time::Duration) -> Result<Self> {
     let client = reqwest::Client::builder()
-      .timeout(REQUEST_TIMEOUT)
+      .timeout(timeout)
       .user_agent(concat!("rilgate/", env!("CARGO_PKG_VERSION")))
       .redirect(redirect_policy())
       .build()?;

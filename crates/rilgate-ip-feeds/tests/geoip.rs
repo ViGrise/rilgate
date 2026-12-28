@@ -8,6 +8,7 @@ use axum::{
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http::Method;
 use rilgate_ip_feeds::{GeoRefresher, GeoState, Outcome};
+use rilgate_policy::defaults::DEFAULT_FEED_TIMEOUT;
 use rilgate_policy::{PolicyEngine, conditions::Request, policy::schema::PolicyDocument};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
@@ -101,7 +102,9 @@ async fn maxmind_download_extracts_the_database() {
   let engine = engine(MAXMIND);
   let asn = engine.geoip().asn().unwrap();
   assert!(!asn.status().loaded);
-  let refresher = GeoRefresher::new().unwrap().with_maxmind_base(base);
+  let refresher = GeoRefresher::new(DEFAULT_FEED_TIMEOUT)
+    .unwrap()
+    .with_maxmind_base(base);
   let outcome = refresher.refresh_once(asn, &mut GeoState::default()).await;
   assert_eq!(outcome, Outcome::Updated);
   assert!(asn.status().loaded);
@@ -121,7 +124,7 @@ async fn oversized_download_is_refused() {
   let (base, _) = serve(body).await;
   let engine = engine(MAXMIND);
   let asn = engine.geoip().asn().unwrap();
-  let refresher = GeoRefresher::new()
+  let refresher = GeoRefresher::new(DEFAULT_FEED_TIMEOUT)
     .unwrap()
     .with_maxmind_base(base)
     .with_max_bytes(limit);
@@ -141,7 +144,7 @@ async fn path_source_reloads_a_changed_file() {
   std::fs::write(&path, &country).unwrap();
   let engine = engine(&format!("{{path: '{}'}}", path.display()));
   let asn = engine.geoip().asn().unwrap();
-  let refresher = GeoRefresher::new().unwrap();
+  let refresher = GeoRefresher::new(DEFAULT_FEED_TIMEOUT).unwrap();
   let mut state = GeoState::default();
   assert_eq!(
     refresher.refresh_once(asn, &mut state).await,

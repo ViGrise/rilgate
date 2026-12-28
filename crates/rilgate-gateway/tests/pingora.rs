@@ -112,6 +112,43 @@ async fn shutdown_closes_idle_connections_and_releases_the_listener() {
 }
 
 #[tokio::test]
+async fn shutdown_ends_open_requests_after_the_configured_time() {
+  let upstream = TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let mut cfg = common::config();
+  let config = Arc::get_mut(&mut cfg).unwrap();
+  config.upstream.url = format!("http://{}", upstream.local_addr().unwrap());
+  config.upstream.read_timeout = Duration::from_secs(30);
+  config.server.shutdown_timeout = Duration::from_secs(1);
+  config.pow.policy.policy.rules = Some(vec![]);
+  config.pow.policy.policy.default_action = Some(rilgate_gateway::config::PolicyAction::Allow);
+  let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let address = listener.local_addr().unwrap();
+  let gateway = app::build(cfg).await.unwrap();
+  let (stop, stopped) = tokio::sync::oneshot::channel();
+  let server = tokio::spawn(gateway.serve(vec![listener], vec![], async {
+    let _ = stopped.await;
+  }));
+  let mut client = TcpStream::connect(address).await.unwrap();
+  client
+    .write_all(b"GET /slow HTTP/1.1\r\nHost: example.test\r\n\r\n")
+    .await
+    .unwrap();
+  // The upstream takes the request and never answers it.
+  let (_held, _) = tokio::time::timeout(Duration::from_secs(5), upstream.accept())
+    .await
+    .unwrap()
+    .unwrap();
+  let started = std::time::Instant::now();
+  stop.send(()).unwrap();
+  tokio::time::timeout(Duration::from_secs(10), server)
+    .await
+    .unwrap()
+    .unwrap()
+    .unwrap();
+  assert!(started.elapsed() >= Duration::from_millis(900));
+}
+
+#[tokio::test]
 async fn ambiguous_request_headers_are_rejected_before_forwarding() {
   let upstream = TcpListener::bind("127.0.0.1:0").await.unwrap();
   let mut cfg = common::config();

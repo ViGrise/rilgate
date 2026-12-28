@@ -306,7 +306,7 @@ case-sensitive, so use `(?i)` in a regex for an upstream that ignores case. Rilg
 paths that need URL normalization, as described in [reverse proxy](gateway.md#reverse-proxy).
 
 `load` compares the host load average over `window` with decimal bounds of at
-least 0. Rilgate samples the average every 5 seconds, and only when a condition
+least 0. Rilgate samples the average every `signals.host_load.interval` (default 5 seconds), and only when a condition
 uses `load`. The condition is unknown before the first sample and on platforms
 without a load average, so an `allow` rule on it never allows.
 

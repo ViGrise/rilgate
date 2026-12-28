@@ -122,13 +122,13 @@ impl ProxyService {
       (address, 1)
     } else {
       let cached = self.resolved.read().await.clone();
-      let addresses = match cached.filter(|(at, _)| at.elapsed() < Duration::from_secs(60)) {
+      let addresses = match cached.filter(|(at, _)| at.elapsed() < self.cfg.dns_ttl) {
         Some((_, addresses)) => addresses,
         None => {
           let mut resolved = self.resolved.write().await;
           if let Some((_, addresses)) = resolved
             .as_ref()
-            .filter(|(at, _)| at.elapsed() < Duration::from_secs(60))
+            .filter(|(at, _)| at.elapsed() < self.cfg.dns_ttl)
           {
             addresses.clone()
           } else {
@@ -183,7 +183,7 @@ impl ProxyService {
     peer.options.connection_timeout = Some(remaining.min(self.cfg.connect_timeout));
     peer.options.read_timeout = Some(self.cfg.read_timeout);
     peer.options.write_timeout = Some(self.cfg.read_timeout);
-    peer.options.idle_timeout = Some(Duration::from_secs(90));
+    peer.options.idle_timeout = Some(self.cfg.idle_timeout);
     Ok((Box::new(peer), address_count))
   }
 }
@@ -206,6 +206,8 @@ mod tests {
         strip_headers: vec![],
         connect_timeout: std::time::Duration::from_secs(2),
         read_timeout: std::time::Duration::from_secs(3),
+        idle_timeout: std::time::Duration::from_secs(90),
+        dns_ttl: std::time::Duration::from_secs(60),
       })
       .unwrap();
       let mut paths: Vec<String> = [
@@ -279,6 +281,8 @@ mod tests {
         strip_headers: vec![],
         connect_timeout: std::time::Duration::from_secs(2),
         read_timeout: std::time::Duration::from_secs(3),
+        idle_timeout: std::time::Duration::from_secs(90),
+        dns_ttl: std::time::Duration::from_secs(60),
       })
       .unwrap();
       for remaining in [Duration::from_millis(100), Duration::from_secs(30)] {
@@ -308,6 +312,8 @@ mod tests {
       strip_headers: vec![],
       connect_timeout: std::time::Duration::from_secs(2),
       read_timeout: std::time::Duration::from_secs(3),
+      idle_timeout: std::time::Duration::from_secs(90),
+      dns_ttl: std::time::Duration::from_secs(60),
     })
     .unwrap();
     let (peer, _) = proxy.peer(0, Duration::from_secs(30)).await.unwrap();

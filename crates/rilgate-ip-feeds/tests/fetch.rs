@@ -8,6 +8,7 @@ use axum::{
 use bytes::Bytes;
 use futures_util::stream;
 use rilgate_ip_feeds::{FeedClient, Fetched, MAX_BODY_BYTES, Validators};
+use rilgate_policy::defaults::DEFAULT_FEED_TIMEOUT;
 
 async fn feed(headers: HeaderMap) -> Response {
   if headers
@@ -88,7 +89,7 @@ async fn serve() -> String {
 async fn validators_are_sent_and_not_modified_is_reported() {
   let base = serve().await;
   let url = format!("{base}/feed");
-  let client = FeedClient::new().unwrap();
+  let client = FeedClient::new(DEFAULT_FEED_TIMEOUT).unwrap();
   let Fetched::Modified { validators, .. } =
     client.fetch(&url, &Validators::default()).await.unwrap()
   else {
@@ -105,7 +106,7 @@ async fn validators_are_sent_and_not_modified_is_reported() {
 #[tokio::test]
 async fn oversized_failed_and_redirected_responses_are_errors() {
   let base = serve().await;
-  let client = FeedClient::new().unwrap();
+  let client = FeedClient::new(DEFAULT_FEED_TIMEOUT).unwrap();
   for (path, message) in [
     ("/big", "exceeds 4194304 bytes"),
     ("/status", "500"),

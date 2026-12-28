@@ -151,6 +151,16 @@ server:
       #
       # read: 30s
 
+      # An unused upstream connection closes after this time. Keep it below the
+      # keep-alive timeout of the application. Range: 1s..1h.
+      #
+      # idle: 90s
+
+    # The addresses of the upstream host are used this long before the next DNS
+    # lookup. Range: 1s..1h.
+    #
+    # dns_ttl: 1m
+
   # Maximum accepted TCP connections, including idle connections. Range: 1..1000000.
   # Excess connections are closed before request processing.
   #
@@ -210,6 +220,20 @@ server:
   # that passes the limit receives 408. Range: 1s to 10m.
   #
   # request_timeout: 30s
+
+  # Time limit for one write to a proof WebSocket. Range: 100ms..1m.
+  #
+  # websocket_write_timeout: 5s
+
+  # Time that open connections have to finish on shutdown. Keep it below the stop
+  # timeout of the service manager or container. Range: 1s..10m.
+  #
+  # shutdown_timeout: 30s
+
+  # Connections that the kernel queues for each listener before the gateway
+  # accepts them. The kernel can apply a lower limit. Range: 1..65535.
+  #
+  # backlog: 1024
 
 ################################### SECURITY ##################################
 
@@ -477,6 +501,26 @@ server:
     # Maximum cached pages per process. Range: 1..1000000.
     #
     # max_entries: 10000
+
+    # Time limit for a fetch in the background. Range: timeout..1m.
+    #
+    # fetch_timeout: 10s
+
+    # Fetches at the same time. A page over the limit has no preview tags. Range: 1..256.
+    #
+    # max_concurrent_fetches: 16
+
+    # How much of a page is read for its tags. Range: 1KiB..4MiB.
+    #
+    # max_page_size: 512KiB
+
+    # Same-origin redirects that a fetch follows. Range: 0..10.
+    #
+    # max_redirects: 3
+
+    # Tags of one page. Range: 1..128.
+    #
+    # max_tags: 32
 
     # Include the query in the cache key and prefetch URL.
     #
@@ -892,6 +936,10 @@ server:
       #
       # cooldown: 30s
 
+      # Sessions that a challenge tries for a job before it fails. Range: 1..10.
+      #
+      # job_attempts: 2
+
       # Connect to and log in to every pool in the background at this interval.
       # A failed probe starts the cooldown; a successful probe ends it. Range: 1s..10m.
       # Keep it below cooldown. Unset: only requests try pools.
@@ -910,6 +958,11 @@ server:
       # hash alone does not grant access with verify.mode: pool_share.
       #
       # submit: 20s
+
+    # Time between keepalive messages to a pool that supports them. Range: 5s..10m.
+    #
+    # keepalive_interval: 1m
+
     # sessions:
       # Shared capacity for job connections and WebSocket verification sessions.
       # Range: 1..4096. Process-local. Capacity exhaustion returns 503.
@@ -1228,6 +1281,30 @@ server:
     # Maximum cached lookup results. Range: 1..1048576.
     #
     # max_entries: 65536
+
+  # Downloads of the remote IP sets, ASN sets and GeoIP databases.
+  #
+  # feeds:
+    # Time limit for one download. Range: 1s..10m.
+    #
+    # timeout: 30s
+
+    # First delay after a failure of a source that has never loaded. The delay
+    # doubles up to retry. Range: 1s..retry.
+    #
+    # first_load_retry: 15s
+
+    # First delay after a failure of a loaded source. The delay doubles up to the
+    # refresh interval. Range: 1m..1d.
+    #
+    # retry: 5m
+
+  # The load average of the host, for the load condition.
+  #
+  # host_load:
+    # How often it is read. Range: 1s..1m.
+    #
+    # interval: 5s
 
   # Hidden link in challenge and refresh pages. Its signed token binds the
   # client network and expires after pow.challenge.ttl. A valid same-network

@@ -111,12 +111,13 @@ evaluations keep the snapshot they loaded.
 
 Requests carry `If-None-Match` and `If-Modified-Since` from the last success.
 `304 Not Modified` renews the current snapshot. Rilgate limits the response body to 4 MiB
-and the request to 30 seconds. Rilgate limits redirects to 3 hops that keep the scheme of
+and the request to `signals.feeds.timeout` (default 30 seconds). Rilgate limits redirects to 3 hops that keep the scheme of
 the configured URL.
 
 After a success the next fetch waits `refresh`. After a failure, a set that never loaded
-retries after 15 seconds, with double the wait per consecutive failure up to 5 minutes. A
-loaded set waits 5 minutes, with double the wait per consecutive failure up to `refresh`.
+retries after `signals.feeds.first_load_retry` (default 15 seconds). The wait doubles per
+consecutive failure up to `signals.feeds.retry` (default 5 minutes). A loaded set waits
+`signals.feeds.retry`, with double the wait per consecutive failure up to `refresh`.
 Every wait adds a uniform jitter of up to 10%. A failure keeps the last valid snapshot and
 increments the failure counter.
 
@@ -243,8 +244,8 @@ database has loaded once. `/metrics` reports `rilgate_geoip_database_loaded`,
 `rilgate_geoip_database_stale` and `rilgate_geoip_database_refresh_failures_total` per
 database.
 
-A `maxmind` source that fails retries with the delays of a loaded IP set, starting at 5
-minutes. MaxMind limits the downloads per day for each account.
+A `maxmind` source that fails retries with the delays of a loaded IP set, starting at
+`signals.feeds.retry`. MaxMind limits the downloads per day for each account.
 
 ## DNS lookups
 

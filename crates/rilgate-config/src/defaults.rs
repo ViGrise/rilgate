@@ -13,6 +13,9 @@ pub const DEFAULT_H2_MAX_STREAMS: u32 = 64;
 pub const DEFAULT_HEADER_TIMEOUT: Duration = Duration::from_secs(10);
 pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+pub const DEFAULT_WEBSOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
+pub const DEFAULT_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(30);
+pub const DEFAULT_BACKLOG: u32 = 1024;
 
 // server.operations
 pub const DEFAULT_OPERATIONS_BASE_PATH: &str = "/api";
@@ -24,6 +27,8 @@ pub const DEFAULT_UPSTREAM_CLIENT_IP_HEADERS: [&str; 3] =
   ["x-forwarded-for", "x-real-ip", "forwarded"];
 pub const DEFAULT_UPSTREAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 pub const DEFAULT_UPSTREAM_READ_TIMEOUT: Duration = Duration::from_secs(30);
+pub const DEFAULT_UPSTREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(90);
+pub const DEFAULT_UPSTREAM_DNS_TTL: Duration = Duration::from_secs(60);
 
 // security.auth
 pub const DEFAULT_AUTH_TTL: Duration = Duration::from_secs(21_600);
@@ -33,6 +38,11 @@ pub const DEFAULT_OPEN_GRAPH_TTL: Duration = Duration::from_secs(86_400);
 pub const DEFAULT_OPEN_GRAPH_NEGATIVE_TTL: Duration = Duration::from_secs(300);
 pub const DEFAULT_OPEN_GRAPH_TIMEOUT: Duration = Duration::from_secs(2);
 pub const DEFAULT_OPEN_GRAPH_MAX_ENTRIES: u64 = 10_000;
+pub const DEFAULT_OPEN_GRAPH_FETCH_TIMEOUT: Duration = Duration::from_secs(10);
+pub const DEFAULT_OPEN_GRAPH_MAX_CONCURRENT_FETCHES: usize = 16;
+pub const DEFAULT_OPEN_GRAPH_MAX_PAGE_BYTES: usize = 512 * 1024;
+pub const DEFAULT_OPEN_GRAPH_MAX_REDIRECTS: usize = 3;
+pub const DEFAULT_OPEN_GRAPH_MAX_TAGS: usize = 32;
 pub const DEFAULT_OPEN_GRAPH_USER_AGENT: &str = "Rilgate-OpenGraph/1.0";
 pub const DEFAULT_OPEN_GRAPH_TAG_PREFIXES: [&str; 3] = ["og:", "twitter:", "fediverse:"];
 pub const DEFAULT_OPEN_GRAPH_TAG_NAMES: [&str; 3] = ["description", "keywords", "author"];
@@ -85,6 +95,8 @@ pub const DEFAULT_POOL_LOGIN_USER: &str = "x+{difficulty}";
 pub const DEFAULT_POOL_LOGIN_PASSWORD: &str = "x";
 pub const DEFAULT_POOL_FAILOVER_TIMEOUT: Duration = Duration::from_secs(15);
 pub const DEFAULT_POOL_FAILOVER_COOLDOWN: Duration = Duration::from_secs(30);
+pub const DEFAULT_POOL_JOB_ATTEMPTS: usize = 2;
+pub const DEFAULT_POOL_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(60);
 pub const DEFAULT_POOL_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 pub const DEFAULT_POOL_SUBMIT_TIMEOUT: Duration = Duration::from_secs(20);
 pub const DEFAULT_POOL_MAX_SESSIONS: usize = 64;

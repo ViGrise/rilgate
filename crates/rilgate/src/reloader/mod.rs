@@ -140,12 +140,16 @@ impl Reloader {
   fn start_background_tasks(&mut self) -> Result<()> {
     let challenge = self.handle.challenge();
     let sets = challenge.sets();
-    let mut refreshers = rilgate_ip_feeds::spawn(&sets.ip)?;
+    let signals = &self.running.pow.policy.signals;
+    let mut refreshers = rilgate_ip_feeds::spawn(&sets.ip, &signals.feeds)?;
     let ip_sets = refreshers.len();
-    let asn_refreshers = rilgate_ip_feeds::spawn(&sets.asn)?;
+    let asn_refreshers = rilgate_ip_feeds::spawn(&sets.asn, &signals.feeds)?;
     let asn_sets = asn_refreshers.len();
     refreshers.absorb(asn_refreshers);
-    refreshers.absorb(rilgate_ip_feeds::spawn_geoip(&challenge.geoip())?);
+    refreshers.absorb(rilgate_ip_feeds::spawn_geoip(
+      &challenge.geoip(),
+      &signals.feeds,
+    )?);
     let geoip_databases = refreshers.len() - ip_sets - asn_sets;
     if ip_sets > 0 {
       tracing::info!(refreshers = ip_sets, "remote IP set refreshers started");
@@ -157,8 +161,13 @@ impl Reloader {
       tracing::info!(geoip_databases, "GeoIP database refreshers started");
     }
     self.refreshers = refreshers;
-    if self.sampler.is_none() && (challenge.uses_load() || self.handle.open_graph_uses_load()) {
-      self.sampler = Some(tokio::spawn(crate::host_load::sample_host_load()));
+    if challenge.uses_load() || self.handle.open_graph_uses_load() {
+      let sampler = tokio::spawn(crate::host_load::sample_host_load(
+        signals.host_load.interval,
+      ));
+      if let Some(previous) = self.sampler.replace(sampler) {
+        previous.abort();
+      }
     }
     Ok(())
   }

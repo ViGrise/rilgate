@@ -28,6 +28,10 @@ pub struct ServerConfig {
   pub client_ip_header: Option<http::HeaderName>,
   pub decision_log: DecisionLog,
   pub request_timeout: std::time::Duration,
+  pub websocket_write_timeout: std::time::Duration,
+  /// How long open connections may finish after the listeners close.
+  pub shutdown_timeout: std::time::Duration,
+  pub backlog: u32,
 }
 
 impl Default for ServerConfig {
@@ -49,6 +53,9 @@ impl Default for ServerConfig {
       client_ip_header: None,
       decision_log: defaults.decision_log,
       request_timeout: defaults.request_timeout.0,
+      websocket_write_timeout: defaults.websocket_write_timeout.0,
+      shutdown_timeout: defaults.shutdown_timeout.0,
+      backlog: defaults.backlog,
     }
   }
 }
@@ -104,6 +111,20 @@ impl ServerConfig {
       (std::time::Duration::from_secs(1)..=std::time::Duration::from_secs(600))
         .contains(&self.request_timeout),
       "server.request_timeout must be between 1s and 10m"
+    );
+    anyhow::ensure!(
+      (std::time::Duration::from_millis(100)..=std::time::Duration::from_secs(60))
+        .contains(&self.websocket_write_timeout),
+      "server.websocket_write_timeout must be between 100ms and 1m"
+    );
+    anyhow::ensure!(
+      (std::time::Duration::from_secs(1)..=std::time::Duration::from_secs(600))
+        .contains(&self.shutdown_timeout),
+      "server.shutdown_timeout must be between 1s and 10m"
+    );
+    anyhow::ensure!(
+      (1..=65_535).contains(&self.backlog),
+      "server.backlog must be between 1 and 65535"
     );
     anyhow::ensure!(
       self.trusted_proxies.len() <= 64,

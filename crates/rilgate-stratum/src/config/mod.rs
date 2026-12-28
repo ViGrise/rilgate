@@ -12,6 +12,7 @@ pub struct StratumConfig {
   pub agent: String,
   pub connect_timeout: std::time::Duration,
   pub submit_timeout: std::time::Duration,
+  pub keepalive_interval: std::time::Duration,
 }
 
 #[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]

@@ -378,6 +378,27 @@ async fn metadata_limits_preserve_complete_tags_and_utf8_content() {
 }
 
 #[tokio::test]
+async fn configured_limits_replace_the_default_ones() {
+  let upstream = Upstream::start(
+    &format!(
+      "<head><meta property='og:a' content='1'><meta property='og:b' content='2'><meta property='og:c' content='3'>{}<meta property='og:d' content='late'></head>",
+      " ".repeat(2048)
+    ),
+    false,
+  )
+  .await;
+  let mut cfg = upstream.config();
+  Arc::get_mut(&mut cfg).unwrap().open_graph.max_tags = 2;
+  let html = page(&app::router(cfg).await.unwrap(), "/protected/tags").await;
+  assert_eq!(html.matches("<meta property=\"og:").count(), 2);
+
+  let mut cfg = upstream.config();
+  Arc::get_mut(&mut cfg).unwrap().open_graph.max_page_bytes = 1024;
+  let html = page(&app::router(cfg).await.unwrap(), "/protected/size").await;
+  assert_eq!(html.matches("<meta property=\"og:").count(), 3);
+}
+
+#[tokio::test]
 async fn saturated_fetches_skip_without_caching_the_skipped_path() {
   let upstream = Upstream::start(
     "<head><meta property='og:title' content='available'></head>",

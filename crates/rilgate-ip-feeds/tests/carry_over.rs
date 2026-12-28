@@ -1,5 +1,6 @@
 use axum::{Router, extract::State, routing::get};
 use rilgate_ip_feeds::{spawn, spawn_geoip};
+use rilgate_policy::policy::schema::FeedDefinition;
 use rilgate_policy::{Membership, PolicyEngine, policy::schema::PolicyDocument};
 use std::path::Path;
 use std::sync::Arc;
@@ -63,7 +64,7 @@ async fn reload_keeps_an_unchanged_remote_ip_set_loaded() {
   let feed = feed_server().await;
   let url = format!("{}/first", feed.base);
   let first = PolicyEngine::from_definition(&feed_policy(&url, "allow")).unwrap();
-  let _first_refreshers = spawn(&first.sets().ip).unwrap();
+  let _first_refreshers = spawn(&first.sets().ip, &FeedDefinition::default()).unwrap();
   let set = first.sets().ip.get("feed").unwrap().clone();
   until("the first load", || set.status().loaded).await;
 
@@ -75,7 +76,7 @@ async fn reload_keeps_an_unchanged_remote_ip_set_loaded() {
   assert_eq!(carried.membership(ip), Membership::Member);
   assert!(second.sets().ip.all_remote_loaded());
 
-  let _second_refreshers = spawn(&second.sets().ip).unwrap();
+  let _second_refreshers = spawn(&second.sets().ip, &FeedDefinition::default()).unwrap();
   tokio::time::sleep(QUIET_WINDOW).await;
   assert_eq!(feed.hits.load(Ordering::SeqCst), 1);
   assert_eq!(carried.membership(ip), Membership::Member);
@@ -86,7 +87,7 @@ async fn reload_reloads_a_set_whose_source_changed() {
   let feed = feed_server().await;
   let first =
     PolicyEngine::from_definition(&feed_policy(&format!("{}/first", feed.base), "allow")).unwrap();
-  let _first_refreshers = spawn(&first.sets().ip).unwrap();
+  let _first_refreshers = spawn(&first.sets().ip, &FeedDefinition::default()).unwrap();
   let set = first.sets().ip.get("feed").unwrap().clone();
   until("the first load", || set.status().loaded).await;
 
@@ -95,7 +96,7 @@ async fn reload_reloads_a_set_whose_source_changed() {
   let replaced = second.sets().ip.get("feed").unwrap().clone();
   assert!(!replaced.status().loaded);
 
-  let _second_refreshers = spawn(&second.sets().ip).unwrap();
+  let _second_refreshers = spawn(&second.sets().ip, &FeedDefinition::default()).unwrap();
   until("the new source to load", || replaced.status().loaded).await;
   assert_eq!(
     replaced.membership("198.51.100.1".parse().unwrap()),
@@ -120,7 +121,7 @@ async fn reload_keeps_an_unchanged_geoip_database_without_reading_it_again() {
   let file = directory.path().join("asn.mmdb");
   std::fs::copy(format!("{DATA}/GeoLite2-ASN-Test.mmdb"), &file).unwrap();
   let first = PolicyEngine::from_definition(&geoip_policy(&file, 5)).unwrap();
-  let _first_refreshers = spawn_geoip(first.geoip()).unwrap();
+  let _first_refreshers = spawn_geoip(first.geoip(), &FeedDefinition::default()).unwrap();
   let database = first.geoip().asn().unwrap().clone();
   until("the first load", || database.status().loaded).await;
 
@@ -131,7 +132,7 @@ async fn reload_keeps_an_unchanged_geoip_database_without_reading_it_again() {
   assert!(carried.status().loaded);
   assert!(second.geoip().all_loaded());
 
-  let _second_refreshers = spawn_geoip(second.geoip()).unwrap();
+  let _second_refreshers = spawn_geoip(second.geoip(), &FeedDefinition::default()).unwrap();
   tokio::time::sleep(QUIET_WINDOW).await;
   let status = carried.status();
   assert!(status.loaded);
@@ -149,7 +150,7 @@ async fn reload_reloads_a_geoip_database_whose_path_changed() {
     std::fs::copy(format!("{DATA}/GeoLite2-ASN-Test.mmdb"), file).unwrap();
   }
   let first = PolicyEngine::from_definition(&geoip_policy(&old, 5)).unwrap();
-  let _first_refreshers = spawn_geoip(first.geoip()).unwrap();
+  let _first_refreshers = spawn_geoip(first.geoip(), &FeedDefinition::default()).unwrap();
   let database = first.geoip().asn().unwrap().clone();
   until("the first load", || database.status().loaded).await;
 
@@ -158,7 +159,7 @@ async fn reload_reloads_a_geoip_database_whose_path_changed() {
   assert!(!replaced.status().loaded);
 
   std::fs::remove_file(&old).unwrap();
-  let _second_refreshers = spawn_geoip(second.geoip()).unwrap();
+  let _second_refreshers = spawn_geoip(second.geoip(), &FeedDefinition::default()).unwrap();
   until("the new file to load", || replaced.status().loaded).await;
   assert_eq!(replaced.status().refresh_failures, 0);
 }

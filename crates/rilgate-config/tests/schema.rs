@@ -27,6 +27,88 @@ fn minimal_configuration_has_safe_pool_independent_defaults() {
 }
 
 #[test]
+fn operational_settings_reach_the_runtime_and_name_their_range() {
+  let with = |setting: &str| -> anyhow::Result<rilgate_config::Config> {
+    let (path, value) = setting.split_once('=').unwrap();
+    let mut text = String::new();
+    for (depth, key) in path.split('.').enumerate() {
+      text.push_str(&format!("{}{key}:\n", "  ".repeat(depth)));
+    }
+    let mut document: serde_yaml_ng::Value =
+      serde_yaml_ng::from_str(&format!("{} {value}\n", text.trim_end())).unwrap();
+    let base: serde_yaml_ng::Value = serde_yaml_ng::from_str(BASE).unwrap();
+    fn merge(into: &mut serde_yaml_ng::Value, from: serde_yaml_ng::Value) {
+      match (into, from) {
+        (serde_yaml_ng::Value::Mapping(into), serde_yaml_ng::Value::Mapping(from)) => {
+          for (key, value) in from {
+            merge(into.entry(key).or_insert(serde_yaml_ng::Value::Null), value);
+          }
+        }
+        (into, from) => *into = from,
+      }
+    }
+    merge(&mut document, base);
+    let config = resolve(&serde_yaml_ng::to_string(&document)?)?;
+    config.validate()?;
+    Ok(config)
+  };
+  let seconds = std::time::Duration::from_secs;
+  assert_eq!(
+    with("server.upstream.dns_ttl=7s").unwrap().upstream.dns_ttl,
+    seconds(7)
+  );
+  assert_eq!(
+    with("server.upstream.timeout.idle=8s")
+      .unwrap()
+      .upstream
+      .idle_timeout,
+    seconds(8)
+  );
+  assert_eq!(
+    with("server.shutdown_timeout=9s")
+      .unwrap()
+      .server
+      .shutdown_timeout,
+    seconds(9)
+  );
+  assert_eq!(with("server.backlog=77").unwrap().server.backlog, 77);
+  assert_eq!(
+    with("site.open_graph.max_page_size=2KiB")
+      .unwrap()
+      .open_graph
+      .max_page_bytes,
+    2048
+  );
+  assert_eq!(
+    with("pow.stratum_pool.keepalive_interval=11s")
+      .unwrap()
+      .pow
+      .stratum_pool
+      .pools[0]
+      .keepalive_interval,
+    seconds(11)
+  );
+  for out_of_range in [
+    "server.websocket_write_timeout=2m",
+    "server.shutdown_timeout=11m",
+    "server.backlog=0",
+    "server.upstream.dns_ttl=2h",
+    "server.upstream.timeout.idle=2h",
+    "site.open_graph.fetch_timeout=1s",
+    "site.open_graph.max_concurrent_fetches=0",
+    "site.open_graph.max_page_size=5MiB",
+    "site.open_graph.max_redirects=11",
+    "site.open_graph.max_tags=129",
+    "pow.stratum_pool.failover.job_attempts=0",
+    "pow.stratum_pool.keepalive_interval=1s",
+  ] {
+    let path = out_of_range.split_once('=').unwrap().0;
+    let error = format!("{:#}", with(out_of_range).expect_err(out_of_range));
+    assert!(error.contains(path), "{out_of_range}: {error}");
+  }
+}
+
+#[test]
 fn durations_sizes_ipv6_and_resource_settings_resolve_without_rounding() {
   let text = BASE
     .replace(

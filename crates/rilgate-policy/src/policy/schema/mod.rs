@@ -6,8 +6,8 @@ pub use conditions::{
 };
 pub use signals::{
   AsnSetDefinition, CounterDefinition, CounterField, CounterIp, CounterKeyPart, DnsDefinition,
-  FeedFormat, GeoDatabaseDefinition, GeoIpDefinition, HoneypotDefinition, IpSetDefinition,
-  MaxMindSource, Signals,
+  FeedDefinition, FeedFormat, GeoDatabaseDefinition, GeoIpDefinition, HoneypotDefinition,
+  HostLoadDefinition, IpSetDefinition, MaxMindSource, Signals,
 };
 
 use crate::ChallengePolicy;

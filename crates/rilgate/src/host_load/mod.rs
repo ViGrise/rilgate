@@ -1,7 +1,5 @@
-const HOST_LOAD_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
-
-pub(crate) async fn sample_host_load() {
-  let mut interval = tokio::time::interval(HOST_LOAD_INTERVAL);
+pub(crate) async fn sample_host_load(interval: std::time::Duration) {
+  let mut interval = tokio::time::interval(interval);
   let mut warned = false;
   loop {
     interval.tick().await;

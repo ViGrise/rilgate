@@ -144,7 +144,7 @@ no internal HTTP listener or Unix socket.
 
 Application state owns the policy and challenge services, Stratum pool provider, limiter, web
 snapshot manager, and reload watcher handles. Shutdown stops acceptance, cancels proof
-WebSockets, notifies Pingora, and drains connections for up to 30 seconds. The socket
+WebSockets, notifies Pingora, and drains connections for up to `server.shutdown_timeout`. The socket
 digest supplies peer addresses for rate limiting. Forwarded chains influence client IP
 only when the socket peer belongs to an explicit trusted proxy network. Policies and
 quotas share that resolved IP.

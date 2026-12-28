@@ -35,6 +35,79 @@ pub struct Signals {
     skip_serializing_if = "Option::is_none"
   )]
   pub counters: Option<BTreeMap<String, CounterDefinition>>,
+  pub feeds: FeedDefinition,
+  pub host_load: HostLoadDefinition,
+}
+
+/// How the remote IP sets, ASN sets and GeoIP databases are downloaded.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FeedDefinition {
+  /// The time that one download may take.
+  #[serde(with = "rilgate_core::duration")]
+  pub timeout: std::time::Duration,
+  /// The first delay after a failure of a source that has never loaded. It doubles up to `retry`.
+  #[serde(with = "rilgate_core::duration")]
+  pub first_load_retry: std::time::Duration,
+  /// The first delay after a failure of a loaded source. It doubles up to the refresh interval.
+  #[serde(with = "rilgate_core::duration")]
+  pub retry: std::time::Duration,
+}
+
+impl Default for FeedDefinition {
+  fn default() -> Self {
+    Self {
+      timeout: crate::defaults::DEFAULT_FEED_TIMEOUT,
+      first_load_retry: crate::defaults::DEFAULT_FEED_FIRST_LOAD_RETRY,
+      retry: crate::defaults::DEFAULT_FEED_RETRY,
+    }
+  }
+}
+
+impl FeedDefinition {
+  pub fn validate(&self) -> anyhow::Result<()> {
+    use std::time::Duration;
+    anyhow::ensure!(
+      (Duration::from_secs(1)..=Duration::from_secs(600)).contains(&self.timeout),
+      "signals.feeds.timeout: expected 1s to 10m"
+    );
+    anyhow::ensure!(
+      (Duration::from_secs(60)..=Duration::from_secs(24 * 3600)).contains(&self.retry),
+      "signals.feeds.retry: expected 1m to 1d"
+    );
+    anyhow::ensure!(
+      (Duration::from_secs(1)..=self.retry).contains(&self.first_load_retry),
+      "signals.feeds.first_load_retry: expected 1s to retry"
+    );
+    Ok(())
+  }
+}
+
+/// How often the load of the host is read for the `load` condition.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HostLoadDefinition {
+  #[serde(with = "rilgate_core::duration")]
+  pub interval: std::time::Duration,
+}
+
+impl Default for HostLoadDefinition {
+  fn default() -> Self {
+    Self {
+      interval: crate::defaults::DEFAULT_HOST_LOAD_INTERVAL,
+    }
+  }
+}
+
+impl HostLoadDefinition {
+  pub fn validate(&self) -> anyhow::Result<()> {
+    use std::time::Duration;
+    anyhow::ensure!(
+      (Duration::from_secs(1)..=Duration::from_secs(60)).contains(&self.interval),
+      "signals.host_load.interval: expected 1s to 1m"
+    );
+    Ok(())
+  }
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]

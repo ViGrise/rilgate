@@ -67,6 +67,7 @@ impl Document {
         agent: pool.agent.clone(),
         connect_timeout: pool.timeout.connect.0,
         submit_timeout: pool.timeout.submit.0,
+        keepalive_interval: pool.keepalive_interval.0,
       })
     }).collect::<Result<Vec<_>>>()?;
     Ok(StratumPoolConfig {
@@ -74,6 +75,7 @@ impl Document {
       proxies: pool.proxies.clone(),
       failover_timeout: pool.failover.timeout.0,
       cooldown: pool.failover.cooldown.0,
+      job_attempts: pool.failover.job_attempts,
       probe_interval: pool.failover.probe_interval.map(|interval| interval.0),
       agent: pool.agent.clone(),
       connect_timeout: pool.timeout.connect.0,

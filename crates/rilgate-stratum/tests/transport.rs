@@ -90,6 +90,7 @@ pub fn config(port: u16) -> StratumConfig {
     agent: "test".into(),
     connect_timeout: Duration::from_secs(2),
     submit_timeout: Duration::from_secs(2),
+    keepalive_interval: Duration::from_secs(60),
     tls: TlsConfig::default(),
     proxies: None,
   }
