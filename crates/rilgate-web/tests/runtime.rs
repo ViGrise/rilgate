@@ -434,6 +434,16 @@ fn every_page_shows_the_logo_of_the_operator() {
 }
 
 #[test]
+fn a_logo_has_a_text_of_its_own_beside_the_name_in_the_footer() {
+  let mut config = WebConfig::default();
+  config.logo.image = Some("https://images.example.test/logo.svg".into());
+  config.logo.alt = Some("Example".into());
+  let html = render(&WebSnapshot::build(&config, 1, true).unwrap(), "en");
+  assert!(html.contains(r#"alt="Example""#));
+  assert!(html.contains(">Rilgate</a>"));
+}
+
+#[test]
 fn a_missing_logo_file_is_reported_and_the_embedded_pages_go_without_it() {
   let root = tempfile::tempdir().unwrap();
   let mut config = config(root.path());

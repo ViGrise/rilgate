@@ -75,6 +75,14 @@ impl WebConfig {
       "site.logo.dark_image: site.logo.image is required"
     );
     ensure!(
+      self
+        .logo
+        .alt
+        .as_ref()
+        .is_none_or(|alt| !alt.chars().any(char::is_control)),
+      "site.logo.alt: control characters are forbidden"
+    );
+    ensure!(
       self.root.as_ref().is_none_or(|p| !p.as_os_str().is_empty()),
       "site.resources.directory cannot be empty"
     );
