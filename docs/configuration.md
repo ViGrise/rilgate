@@ -447,7 +447,7 @@ or overflow.
 | `site.resources.watch.enabled`, `.debounce` | `false`, `300ms` |
 | `site.templates.cache`, `.strict`, `.recursion_limit`, `.fuel` | `true`, `true`, `64`, `50000` |
 | `site.i18n.default`, `.supported`, `.strict`, `.cookie` | `en`, `[]` (discover), `false`, `<brand_id>_lang` |
-| `security.auth.cookie`, `.ttl` | `<brand_id>_auth`, `6h` |
+| `security.auth.cookie`, `.ttl`, `.domains` | `<brand_id>_auth`, `6h`, `[]` |
 | `pow.default_algorithm` | `fast` |
 | `pow.challenge.ttl`, `.receipt_ttl` | `1m`, `30s` |
 | `pow.rate_limit.enabled`, `.max_clients` | `true`, `4096` |
@@ -715,6 +715,32 @@ named-key transition.
 A change to a master secret invalidates its existing tokens. Explicit keys provide an
 overlap window. Secrets never appear in configuration output or debug
 representations. See [production rotation](production.md).
+
+### Shared authentication cookie
+
+An authentication cookie is valid for the host that issued it. When one gateway serves
+several hosts of a domain, `security.auth.domains` lets them share the cookie. A visitor
+who goes from `drive.example.com` to `docs.example.com` then solves one challenge.
+
+```yaml
+security:
+  auth:
+    domains: [example.com]
+```
+
+- An entry covers the domain and every host below it. If entries overlap, the most
+  specific one applies. A host outside the list keeps a cookie of its own.
+- One gateway can serve several domains, for example `[example.com, example.org]`. Each
+  entry has its own cookie: a visitor of both domains solves one challenge for each.
+- The policy still runs for each request. A host or a client that needs a stronger
+  challenge gets it, also with a shared cookie.
+- The browser sends the cookie to every host of the domain, also to those that this
+  gateway does not serve. Name only domains whose hosts you all control.
+- Do not use a public suffix such as `co.uk` or `github.io`. Browsers refuse a cookie for
+  it, and each visitor gets the challenge again and again.
+- When you add or remove an entry, the visitors of its hosts solve one new challenge. With
+  several gateway instances, change all of them together: an instance with other domains
+  challenges again.
 
 ### Authentication cookie binding
 

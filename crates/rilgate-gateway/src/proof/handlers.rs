@@ -1,5 +1,5 @@
 use super::dto::*;
-use crate::auth::cookies::cookie_value;
+use crate::auth::cookies::{auth_token, issued_cookie_header};
 use crate::{
   runtime::state::AppState,
   transport::{
@@ -43,12 +43,9 @@ pub fn session(
   uri: &Uri,
   binding: &BindingInput<'_>,
 ) -> Response {
-  let authenticated = cookie_value(headers, &state.cfg.pow.auth_cookie_name).is_some_and(|token| {
-    state
-      .pow
-      .verify_auth_token(token, &request_host(headers, uri), binding)
-      .is_ok()
-  });
+  let host = request_host(headers, uri);
+  let authenticated = auth_token(&state.pow, &state.cfg, headers, &host, binding)
+    .is_some_and(|token| state.pow.verify_auth_token(token, &host, binding).is_ok());
   json(StatusCode::OK, &SessionResponse { authenticated })
 }
 pub async fn challenge(
@@ -148,12 +145,9 @@ fn exchange_cookie(
   binding: &BindingInput<'_>,
   presentation_token: Option<&str>,
 ) -> Result<(HeaderValue, Option<NextStep>), ApiError> {
-  let presentation = presentation_token.and_then(|token| {
-    state
-      .pow
-      .verify_presentation(token, &request_host(headers, uri))
-      .ok()
-  });
+  let host = request_host(headers, uri);
+  let presentation =
+    presentation_token.and_then(|token| state.pow.verify_presentation(token, &host).ok());
   let fallback_step = presentation
     .as_ref()
     .and_then(|p| p.presented_pow().ok())
@@ -163,9 +157,9 @@ fn exchange_cookie(
     .pow
     .exchange_receipt_with_claims(
       receipt,
-      &request_host(headers, uri),
+      &host,
       binding,
-      cookie_value(headers, &state.cfg.pow.auth_cookie_name),
+      auth_token(&state.pow, &state.cfg, headers, &host, binding),
       fallback_step,
     )
     .map_err(ApiError::proof)?;
@@ -175,9 +169,8 @@ fn exchange_cookie(
       .auth_network_merges
       .fetch_add(1, Ordering::Relaxed);
   }
-  let cookie =
-    crate::auth::cookies::issued_cookie_header(&state.cfg, &issued.token, issued.expires_at)
-      .map_err(ApiError::Internal)?;
+  let cookie = issued_cookie_header(&state.cfg, &issued.token, &host, issued.expires_at)
+    .map_err(ApiError::Internal)?;
   let next = if let Some(p) = presentation {
     state.metrics.challenge_steps_completed[p.step][0].fetch_add(1, Ordering::Relaxed);
     next_step(state, headers, uri, &p, &issued.grants)?
@@ -237,7 +230,7 @@ pub fn refresh(
       &host,
       binding,
       now,
-      cookie_value(headers, &state.cfg.pow.auth_cookie_name),
+      auth_token(&state.pow, &state.cfg, headers, &host, binding),
     )
     .map_err(ApiError::proof)
   {

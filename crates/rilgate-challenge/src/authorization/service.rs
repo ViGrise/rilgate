@@ -8,6 +8,10 @@ use rilgate_protocol::{
   Grant, PowAlgorithm, PowGrant as StoredPowGrant, PowVerification, claims::*,
 };
 use uuid::Uuid;
+
+/// How many cookies of the same name a request is checked for.
+const MAX_AUTH_TOKENS: usize = 8;
+
 pub enum NewGrant {
   Pow {
     algorithm: PowAlgorithm,
@@ -179,7 +183,7 @@ impl ChallengeService {
       }
     };
     let mut claims = AuthClaims {
-      host,
+      host: self.cfg.auth_domains.scope(&host),
       v: 1,
       algorithm: match &fresh {
         Grant::Pow(g) => g.algorithm,
@@ -198,11 +202,11 @@ impl ChallengeService {
       binding: self.cfg.auth_binding.digest(&self.binding_key, binding),
       networks: None,
     };
-    let old = previous.and_then(|token| self.parse_auth_token(token, &claims.host).ok());
+    let old = previous.and_then(|token| self.parse_auth_token(token, &host).ok());
     let mut grants = old
       .as_ref()
       .filter(|old| {
-        previous.is_some_and(|token| self.verify_auth_token(token, &claims.host, binding).is_ok())
+        previous.is_some_and(|token| self.verify_auth_token(token, &host, binding).is_ok())
           || (self
             .cfg
             .auth_binding
@@ -390,10 +394,34 @@ impl ChallengeService {
       claims.expires_at,
       self.cfg.auth_ttl_seconds,
     )?;
-    if claims.host != request_host {
+    if claims.host != self.cfg.auth_domains.scope(request_host) {
       return Err(anyhow!("Access token scope does not match request"));
     }
     Ok(claims)
+  }
+
+  /// The token to use of those that a request carries under the cookie name: a valid one, else
+  /// one for the same scope, whose grants a new token can take over. A browser sends the cookies
+  /// of a host and of its domain together and does not say which is which.
+  pub fn select_auth_token<'a>(
+    &self,
+    candidates: impl Iterator<Item = &'a str>,
+    request_host: &str,
+    binding: &BindingInput<'_>,
+  ) -> Option<&'a str> {
+    let candidates: Vec<&str> = candidates.take(MAX_AUTH_TOKENS).collect();
+    if candidates.len() < 2 {
+      return candidates.first().copied();
+    }
+    candidates
+      .iter()
+      .find(|token| self.verify_auth_token(token, request_host, binding).is_ok())
+      .or_else(|| {
+        candidates
+          .iter()
+          .find(|token| self.parse_auth_token(token, request_host).is_ok())
+      })
+      .copied()
   }
 
   pub fn verify_auth_token(
@@ -490,6 +518,7 @@ mod tests {
         user_agent: Some(UserAgentBinding::Family),
         ..Default::default()
       },
+      auth_domains: Default::default(),
       policy: rilgate_policy::PolicyDocument {
         policy: rilgate_policy::policy::schema::Definition {
           default_action: Some(rilgate_policy::policy::schema::Action::Allow),

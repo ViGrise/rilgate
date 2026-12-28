@@ -329,6 +329,18 @@ fn auth_binding_is_disabled_by_default_and_enabled_by_any_component() {
 }
 
 #[test]
+fn shared_auth_domains_are_off_by_default_and_refuse_what_a_cookie_cannot_name() {
+  assert!(resolve(BASE).unwrap().pow.auth_domains.0.is_empty());
+  let with = |domain: &str| resolve(&format!("{BASE}  auth: {{domains: ['{domain}']}}\n"));
+  assert_eq!(
+    with("example.com").unwrap().pow.auth_domains.0,
+    ["example.com"]
+  );
+  let error = with("*.example.com").unwrap_err();
+  assert!(format!("{error:#}").contains("security.auth.domains: "));
+}
+
+#[test]
 fn invalid_auth_binding_reports_the_configuration_path() {
   for (bind, path) in [
     (
