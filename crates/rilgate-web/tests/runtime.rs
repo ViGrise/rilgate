@@ -402,6 +402,80 @@ fn stylesheet_and_public_branding_can_remove_product_names_from_rendered_pages()
 }
 
 #[test]
+fn every_page_shows_the_logo_of_the_operator() {
+  let root = tempfile::tempdir().unwrap();
+  write(root.path(), "static/img/logo.svg", "<svg/>");
+  let mut config = config(root.path());
+  config.name = "Example & Co".into();
+  let plain = WebSnapshot::build(&config, 1, true).unwrap();
+  assert!(!render(&plain, "en").contains("<img"));
+
+  config.logo.image = Some("img/logo.svg".into());
+  config.logo.dark_image = Some("https://images.example.test/dark.svg".into());
+  let snapshot = WebSnapshot::build(&config, 1, true).unwrap();
+  let image = format!(
+    r#"<img src="{}" alt="Example &amp; Co">"#,
+    snapshot.asset_url("/static/img/logo.svg")
+  );
+  for page in ["challenge", "refresh", "denied", "error"] {
+    let html = snapshot
+      .render(
+        &format!("pages/{page}.html.jinja"),
+        &public(&snapshot),
+        "en",
+      )
+      .unwrap()
+      .replace("&#x2f;", "/");
+    assert!(html.contains(&image), "{page}: {html}");
+    assert!(html.contains(
+      r#"<source srcset="https://images.example.test/dark.svg" media="(prefers-color-scheme: dark)">"#
+    ));
+  }
+}
+
+#[test]
+fn a_logo_has_a_text_of_its_own_beside_the_name_in_the_footer() {
+  let mut config = WebConfig::default();
+  config.logo.image = Some("https://images.example.test/logo.svg".into());
+  config.logo.alt = Some("Example".into());
+  let html = render(&WebSnapshot::build(&config, 1, true).unwrap(), "en");
+  assert!(html.contains(r#"alt="Example""#));
+  assert!(html.contains(">Rilgate</a>"));
+}
+
+#[test]
+fn a_missing_logo_file_is_reported_and_the_embedded_pages_go_without_it() {
+  let root = tempfile::tempdir().unwrap();
+  let mut config = config(root.path());
+  config.logo.image = Some("img/logo.svg".into());
+  let error = WebSnapshot::build(&config, 1, true).err().unwrap();
+  assert!(error.to_string().starts_with("site.logo.image: "));
+  let embedded = WebManager::new(config).unwrap().current();
+  assert!(!render(&embedded, "en").contains("<img"));
+}
+
+#[test]
+fn a_logo_that_a_page_cannot_name_is_rejected() {
+  for (image, dark_image, setting) in [
+    (Some("../logo.svg"), None, "site.logo.image"),
+    (Some("data:image/png;base64,AA=="), None, "site.logo.image"),
+    (Some("my logo.svg"), None, "site.logo.image"),
+    (
+      Some("a.svg"),
+      Some("https://x.test/a.svg, b.svg"),
+      "site.logo.dark_image",
+    ),
+    (None, Some("dark.svg"), "site.logo.dark_image"),
+  ] {
+    let mut config = WebConfig::default();
+    config.logo.image = image.map(Into::into);
+    config.logo.dark_image = dark_image.map(Into::into);
+    let error = format!("{:#}", config.validate().unwrap_err());
+    assert!(error.starts_with(setting), "{error}");
+  }
+}
+
+#[test]
 fn concurrent_reloads_are_serialized() {
   let root = tempfile::tempdir().unwrap();
   let manager = WebManager::new(config(root.path())).unwrap();

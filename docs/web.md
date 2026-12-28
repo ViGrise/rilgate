@@ -20,8 +20,8 @@ Templates, English translations, CSS, JavaScript, workers, and WASM are embedded
 the binary. The server remains in `crates/rilgate-gateway` and delegates presentation to the
 `rilgate-web` crate.
 
-Configure `site.name`, `site.url`, `site.base_path`, and `site.stylesheet` to customize public
-branding and URLs. [`site.brand_id`](configuration.md#site) names client-visible
+Configure `site.name`, `site.url`, [`site.logo`](configuration.md#site), `site.base_path`, and
+`site.stylesheet` to customize public branding and URLs. [`site.brand_id`](configuration.md#site) names client-visible
 identifiers and supplies the defaults for `site.base_path`, `security.auth.cookie` and
 `site.i18n.cookie`. Templates receive only public `rilgate`, `page`, and `challenge` context, plus the negotiated
 `locale` and selected client translations. Signing keys and pool credentials are
@@ -138,7 +138,11 @@ values through `${VARIABLE_NAME}` string references.
 
 Challenge, refresh, denied and error pages share a light or dark layout.
 The bar shimmers while work runs and fills on success. Reduced-motion preferences
-stop the shimmer and success transition. No environment provides a state preview.
+stop the shimmer, the success transition and the movement between states. No environment
+provides a state preview. The content starts at a fixed distance from the top, and the
+description and statistics keep their space, so a new state does not move the lines above
+it. When a longer text or a button moves a block, the block slides to its new place, and
+changed text fades in.
 Statistics occupy a separate line and use the page locale with no fraction digits.
 They remain visible through verifying, pool and success when attempts exceed zero.
 RandomX asks for consent before starting; details explain the check and permission.

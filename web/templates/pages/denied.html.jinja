@@ -1,6 +1,7 @@
 {% extends "layouts/base.html.jinja" %}
 {% block content %}
 <main>
+  {% include "partials/logo.html.jinja" %}
   <h1 id="title">{{ t("denied.title") }}</h1>
   <p id="description">{{ t("denied.description") }}</p>
   <p id="status" role="status">{{ t("denied.status") }}</p>

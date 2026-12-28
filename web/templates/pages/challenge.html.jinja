@@ -1,6 +1,7 @@
 {% extends "layouts/base.html.jinja" %}
 {% block content %}
 <main>
+  {% include "partials/logo.html.jinja" %}
   <h1 id="title">{{ t("challenge.state.preparing.title") }}</h1>
   <p id="step" hidden></p>
   <p id="description">{{ t("challenge.state.preparing.description") }}</p>

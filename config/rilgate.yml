@@ -379,7 +379,25 @@ server:
   #
   # stylesheet: css/rilgate.css
 
-  # Hash-based Content Security Policy for HTML pages. External stylesheet origins
+  # Logo above the heading of every page. Without it the pages show text only.
+  #
+  # logo:
+    # A path under static resources, or an absolute HTTP/HTTPS URL. A file needs
+    # site.resources.directory. An external address must load without a challenge.
+    # Example: img/logo.svg
+    #
+    # image:
+
+    # Replaces the logo when the browser uses a dark color scheme. Same syntax.
+    #
+    # dark_image:
+
+    # Text alternative for screen readers. Default: site.name. Set it when the
+    # logo names your website and the footer keeps the name of Rilgate.
+    #
+    # alt:
+
+  # Hash-based Content Security Policy for HTML pages. External stylesheet and logo origins
   # are included automatically. JSON responses have no CSP header.
   #
   # content_security_policy:

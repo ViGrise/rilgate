@@ -90,6 +90,17 @@ impl WebSnapshot {
         }
       }
     }
+    let mut config = config.clone();
+    for (setting, image) in config.logo.images() {
+      ensure!(
+        !overrides || url::Url::parse(image).is_ok() || assets.contains_key(image),
+        "{setting}: static/{image} is not in site.resources.directory"
+      );
+    }
+    if !overrides {
+      config.logo = config.logo.without_files();
+    }
+    let config = &config;
     crate::resources::bundle::assemble(&mut assets)?;
     let mut maps = i18n_loader::load(&sources)?;
     for (locale, keys) in i18n_loader::load(&custom_i18n)? {
@@ -356,12 +367,12 @@ impl WebSnapshot {
       None
     };
     let policy = match hashes {
-      Some(hashes) => {
-        self
-          .config
-          .content_security_policy
-          .header(hashes, &self.config.stylesheet_path, hook)
-      }
+      Some(hashes) => self.config.content_security_policy.header(
+        hashes,
+        &self.config.stylesheet_path,
+        &self.config.logo,
+        hook,
+      ),
       None => self.page_policy(&html, hook),
     };
     Ok((html, policy))
@@ -371,6 +382,7 @@ impl WebSnapshot {
     self.config.content_security_policy.header(
       &crate::csp::inline_hashes(html),
       &self.config.stylesheet_path,
+      &self.config.logo,
       hook,
     )
   }

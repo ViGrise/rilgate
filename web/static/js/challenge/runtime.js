@@ -66,6 +66,47 @@
     const target = element(id);
     if (target) target.hidden = value;
   }
+  const reducedMotion = () =>
+    typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const transition = { duration: 200, easing: "ease-out" };
+  let moves = [];
+  // Runs a change of the page. The blocks that it moves slide to their new place, from where they
+  // are on the screen when an earlier move still runs.
+  function smoothly(change) {
+    const main = document.querySelector("main");
+    if (!main || typeof main.animate !== "function" || reducedMotion()) {
+      change();
+      return;
+    }
+    const blocks = Array.prototype.slice.call(main.children);
+    const top = (block) =>
+      block.getClientRects().length > 0 ? block.getBoundingClientRect().top : null;
+    const before = blocks.map(top);
+    moves.forEach((move) => {
+      move.cancel();
+    });
+    moves = [];
+    change();
+    blocks.forEach((block, index) => {
+      const after = top(block);
+      if (before[index] === null || after === null) return;
+      const distance = before[index] - after;
+      if (Math.abs(distance) < 1) return;
+      moves.push(
+        block.animate(
+          [{ transform: `translateY(${distance}px)` }, { transform: "none" }],
+          transition,
+        ),
+      );
+    });
+  }
+  function replaceText(id, text) {
+    const target = element(id);
+    if (!target || target.textContent === text) return;
+    target.textContent = text;
+    if (typeof target.animate === "function" && !reducedMotion())
+      target.animate([{ opacity: 0 }, { opacity: 1 }], transition);
+  }
   function updateBar(mode) {
     const shimmer = element("bar-shimmer");
     const complete = element("bar-complete");
@@ -86,9 +127,7 @@
     } else if (mode === "done" && complete) {
       complete.style.transition = "none";
       complete.style.transform = "scaleX(0)";
-      const reduced =
-        typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduced || typeof requestAnimationFrame !== "function") {
+      if (reducedMotion() || typeof requestAnimationFrame !== "function") {
         complete.style.transform = "scaleX(1)";
       } else {
         requestAnimationFrame(() =>
@@ -149,9 +188,11 @@
         }),
       );
     }
-    const target = element("job");
-    if (target) target.textContent = parts.join(" · ");
-    showJob();
+    smoothly(() => {
+      const target = element("job");
+      if (target) target.textContent = parts.join(" · ");
+      showJob();
+    });
   }
   function showJob() {
     hidden(
@@ -177,14 +218,19 @@
     if (window.opener) window.opener.postMessage(message, location.origin);
   }
   function state(name, values) {
+    smoothly(() => {
+      showState(name, values);
+    });
+    announce(name, modes[name]);
+  }
+  function showState(name, values) {
     currentState = name;
     if (name === "randomx" && jobReseeded) {
       jobReseeded = false;
       renderJob();
     }
     ["title", "description", "status"].forEach((id) => {
-      const target = element(id);
-      if (target) target.textContent = t("challenge.state." + name + "." + id, "", values);
+      replaceText(id, t("challenge.state." + name + "." + id, "", values));
     });
     const mode = modes[name];
     updateBar(mode);
@@ -203,7 +249,6 @@
     }
     showStats();
     showJob();
-    announce(name, mode);
   }
   function currentStateName() {
     return currentState;

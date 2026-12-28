@@ -110,7 +110,7 @@ async fn challenge_policy_matches_body_and_can_be_disabled() {
 }
 
 #[tokio::test]
-async fn operator_inline_script_and_external_stylesheet_sources_are_allowed() {
+async fn operator_inline_script_and_external_asset_sources_are_allowed() {
   let root = tempfile::tempdir().unwrap();
   fs::create_dir_all(root.path().join("templates/pages")).unwrap();
   fs::write(
@@ -122,6 +122,7 @@ async fn operator_inline_script_and_external_stylesheet_sources_are_allowed() {
   let config = Arc::get_mut(&mut cfg).unwrap();
   config.web.root = Some(root.path().into());
   config.web.stylesheet_path = "https://styles.example.test/theme.css".into();
+  config.web.logo.image = Some("https://images.example.test/logo.svg".into());
   config.web.content_security_policy.extra_sources.insert(
     "connect-src".into(),
     vec!["https://api.example.test".into()],
@@ -154,5 +155,6 @@ async fn operator_inline_script_and_external_stylesheet_sources_are_allowed() {
     rilgate_web::csp::inline_hashes(&html).scripts
   );
   assert!(policy.contains("style-src 'self' https://styles.example.test"));
+  assert!(policy.contains("img-src 'self' data: https://images.example.test"));
   assert!(policy.contains("connect-src 'self' https://api.example.test"));
 }

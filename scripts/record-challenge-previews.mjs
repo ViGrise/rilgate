@@ -246,6 +246,15 @@ async function glide(page, from, to, seconds) {
 async function clickStart(page, seconds) {
   const button = page.locator("#randomx-start");
   await button.waitFor({ state: "visible" });
+  // The button slides to its place when it appears, and its box is only right after that.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect.getTiming().iterations !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
   const box = await button.boundingBox();
   const from = { x: viewport.width * 0.82, y: viewport.height * 0.86 };
   const to = { x: box.x + box.width * 0.55, y: box.y + box.height * 0.6 };

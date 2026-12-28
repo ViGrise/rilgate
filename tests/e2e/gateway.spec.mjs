@@ -176,6 +176,28 @@ test("real worker solves proof, receives a secure cookie and returns to the orig
   expect(errors).toEqual([]);
 });
 
+test("the states of a check that runs by itself keep every line of the page in place", async ({
+  page,
+}) => {
+  // The page state is driven here, so the page itself gets no answer.
+  await page.route("**/api/**", () => {});
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto(`${base}/protected`);
+    await page.waitForFunction(() => window.POW_BOOTED === true);
+    const places = await page.evaluate(() =>
+      ["preparing", "fast", "verifying", "success"].map((state) => {
+        window.PowClient.state(state);
+        if (state === "fast") window.PowClient.stats(1234, 56);
+        return ["title", "description", "bar", "status", "stats"].map(
+          (id) => document.getElementById(id).offsetTop,
+        );
+      }),
+    );
+    for (const place of places) expect(place).toEqual(places[0]);
+  }
+});
+
 test("AJAX receives JSON, solves in an iframe and retries the original request", async ({
   page,
 }) => {
