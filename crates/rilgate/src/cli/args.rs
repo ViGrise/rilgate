@@ -149,6 +149,17 @@ pub fn env_file(arguments: &[std::ffi::OsString]) -> Option<PathBuf> {
   None
 }
 
+#[derive(Debug, Subcommand)]
+pub enum VerifierCommand {
+  /// Serve the RandomX hash API
+  Serve,
+  /// Validate or display verifier settings
+  Config {
+    #[command(subcommand)]
+    command: ConfigCommand,
+  },
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -260,15 +271,4 @@ mod tests {
     );
     assert_eq!(env_file(&args(&["rilgate", "serve"])), None);
   }
-}
-
-#[derive(Debug, Subcommand)]
-pub enum VerifierCommand {
-  /// Serve the RandomX hash API
-  Serve,
-  /// Validate or display verifier settings
-  Config {
-    #[command(subcommand)]
-    command: ConfigCommand,
-  },
 }
