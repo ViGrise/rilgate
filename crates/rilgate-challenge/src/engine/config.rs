@@ -1,4 +1,4 @@
-use crate::authorization::binding::AuthBinding;
+use crate::authorization::{binding::AuthBinding, domains::AuthDomains};
 use rilgate_crypto::Secret;
 use rilgate_policy::policy::schema::PolicyDocument;
 use rilgate_protocol::{PowAlgorithm, VerificationModes};
@@ -15,6 +15,7 @@ pub struct ChallengeConfig {
   pub receipt_ttl_seconds: u64,
   pub auth_ttl_seconds: u64,
   pub auth_binding: AuthBinding,
+  pub auth_domains: AuthDomains,
   pub policy: PolicyDocument,
 }
 impl ChallengeConfig {
@@ -35,6 +36,7 @@ impl ChallengeConfig {
       anyhow::ensure!(!key.expose().is_empty(), "PoW signing keys cannot be empty");
     }
     self.auth_binding.validate()?;
+    self.auth_domains.validate()?;
     rilgate_policy::PolicyEngine::from_definition(&self.policy)?;
     Ok(())
   }

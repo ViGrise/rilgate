@@ -11,6 +11,7 @@ impl PowConfig {
     validate_key_rotation_and_cookie(self)?;
     validate_randomx_limits(self)?;
     self.auth_binding.validate()?;
+    self.auth_domains.validate()?;
     self.stratum_pool.validate()?;
     validate_ttls(self)?;
     validate_refresh(self)?;

@@ -115,6 +115,7 @@ pub(crate) const SPECS: &[Spec] = &[
   spec!(SECURITY, Text, "security.keys.auth_rotation.active_id", "security-keys-auth-rotation-active-id", "RILGATE_SECURITY_KEYS_AUTH_ROTATION_ACTIVE_ID", None, "Key ID signed into authentication tokens"),
   spec!(SECURITY, Text, "security.auth.cookie", "security-auth-cookie", "RILGATE_SECURITY_AUTH_COOKIE", None, "Authentication cookie name"),
   spec!(SECURITY, Text, "security.auth.ttl", "security-auth-ttl", "RILGATE_SECURITY_AUTH_TTL", None, "Authentication cookie lifetime"),
+  spec!(SECURITY, List, "security.auth.domains", "security-auth-domains", "RILGATE_SECURITY_AUTH_DOMAINS", None, "Domains whose hosts share one authentication cookie"),
   spec!(SECURITY, Text, "security.auth.bind.client_ip.max_networks", "security-auth-bind-client-ip-max-networks", "RILGATE_SECURITY_AUTH_BIND_CLIENT_IP_MAX_NETWORKS", None, "Maximum client networks remembered in an access cookie (1 to 8; default 1)"),
   spec!(SECURITY, Text, "security.auth.bind.client_ip.ipv4_prefix", "security-auth-bind-client-ip-ipv4-prefix", "RILGATE_SECURITY_AUTH_BIND_CLIENT_IP_IPV4_PREFIX", None, "IPv4 prefix length the cookie is bound to; setting either prefix enables client IP binding"),
   spec!(SECURITY, Text, "security.auth.bind.client_ip.ipv6_prefix", "security-auth-bind-client-ip-ipv6-prefix", "RILGATE_SECURITY_AUTH_BIND_CLIENT_IP_IPV6_PREFIX", None, "IPv6 prefix length the cookie is bound to; setting either prefix enables client IP binding"),

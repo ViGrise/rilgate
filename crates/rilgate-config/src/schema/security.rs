@@ -1,5 +1,5 @@
 use super::value::Time;
-use rilgate_challenge::authorization::binding::AuthBinding;
+use rilgate_challenge::authorization::{binding::AuthBinding, domains::AuthDomains};
 use rilgate_crypto::{Secret, token::KeyRotation};
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +28,7 @@ pub struct Auth {
   #[serde(skip_serializing_if = "Option::is_none")]
   pub cookie: Option<String>,
   pub ttl: Time,
+  pub domains: AuthDomains,
   pub bind: AuthBinding,
 }
 impl Default for Auth {
@@ -35,6 +36,7 @@ impl Default for Auth {
     Self {
       cookie: None,
       ttl: Time::seconds(21_600),
+      domains: AuthDomains::default(),
       bind: AuthBinding::default(),
     }
   }
