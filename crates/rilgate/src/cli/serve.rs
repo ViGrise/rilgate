@@ -4,8 +4,6 @@ use socket2::{Domain, Protocol, Socket, Type};
 use std::net::{IpAddr, SocketAddr};
 use tokio::net::TcpListener;
 
-const BACKLOG: i32 = 1024;
-
 pub async fn run(
   config: Config,
   overrides: rilgate_config::Overrides,
@@ -21,6 +19,7 @@ pub async fn run(
       config.operations_listen_addresses.as_slice(),
     ]
     .concat(),
+    config.server.backlog,
   )?;
   let operations_listeners = listeners.split_off(config.listen_addresses.len());
   for listener in &operations_listeners {
@@ -46,10 +45,10 @@ pub async fn run(
 
 /// Binds every address. An IPv6 wildcard accepts IPv4 too on every OS, except when the list
 /// holds the IPv4 wildcard for the same port, which then serves IPv4 on its own socket.
-pub fn bind_all(addresses: &[SocketAddr]) -> Result<Vec<TcpListener>> {
+pub fn bind_all(addresses: &[SocketAddr], backlog: u32) -> Result<Vec<TcpListener>> {
   addresses
     .iter()
-    .map(|address| bind(*address, ipv6_only(*address, addresses)))
+    .map(|address| bind(*address, ipv6_only(*address, addresses), backlog))
     .collect()
 }
 
@@ -63,7 +62,7 @@ fn ipv6_only(address: SocketAddr, all: &[SocketAddr]) -> bool {
   }
 }
 
-fn bind(address: SocketAddr, ipv6_only: bool) -> Result<TcpListener> {
+fn bind(address: SocketAddr, ipv6_only: bool, backlog: u32) -> Result<TcpListener> {
   let open = || -> std::io::Result<TcpListener> {
     let socket = Socket::new(
       Domain::for_address(address),
@@ -77,7 +76,7 @@ fn bind(address: SocketAddr, ipv6_only: bool) -> Result<TcpListener> {
     }
     socket.set_nonblocking(true)?;
     socket.bind(&address.into())?;
-    socket.listen(BACKLOG)?;
+    socket.listen(backlog.try_into().unwrap_or(i32::MAX))?;
     TcpListener::from_std(socket.into())
   };
   open().with_context(|| format!("binding {address}"))
@@ -86,6 +85,7 @@ fn bind(address: SocketAddr, ipv6_only: bool) -> Result<TcpListener> {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use rilgate_config::defaults::DEFAULT_BACKLOG;
   use tokio::net::TcpStream;
 
   fn addr(text: &str) -> SocketAddr {
@@ -123,7 +123,7 @@ mod tests {
 
   #[tokio::test]
   async fn ipv6_wildcard_alone_accepts_ipv4_connections() {
-    let listeners = match bind_all(&[addr("[::]:0")]) {
+    let listeners = match bind_all(&[addr("[::]:0")], DEFAULT_BACKLOG) {
       Ok(listeners) => listeners,
       Err(error) if ipv6_unavailable(&error) => return,
       Err(error) => panic!("{error:#}"),
@@ -140,10 +140,13 @@ mod tests {
   #[tokio::test]
   async fn ipv4_and_ipv6_wildcards_share_a_port_and_each_accepts_its_family() {
     let port = free_port().await;
-    let listeners = match bind_all(&[
-      addr(&format!("0.0.0.0:{port}")),
-      addr(&format!("[::]:{port}")),
-    ]) {
+    let listeners = match bind_all(
+      &[
+        addr(&format!("0.0.0.0:{port}")),
+        addr(&format!("[::]:{port}")),
+      ],
+      DEFAULT_BACKLOG,
+    ) {
       Ok(listeners) => listeners,
       Err(error) if ipv6_unavailable(&error) => return,
       Err(error) => panic!("{error:#}"),
@@ -161,7 +164,7 @@ mod tests {
 
   #[tokio::test]
   async fn loopback_listeners_of_both_families_bind_together() {
-    let listeners = match bind_all(&[addr("127.0.0.1:0"), addr("[::1]:0")]) {
+    let listeners = match bind_all(&[addr("127.0.0.1:0"), addr("[::1]:0")], DEFAULT_BACKLOG) {
       Ok(listeners) => listeners,
       Err(error) if ipv6_unavailable(&error) => return,
       Err(error) => panic!("{error:#}"),
@@ -176,9 +179,9 @@ mod tests {
 
   #[tokio::test]
   async fn bind_errors_name_the_address() {
-    let taken = bind_all(&[addr("127.0.0.1:0")]).unwrap();
+    let taken = bind_all(&[addr("127.0.0.1:0")], DEFAULT_BACKLOG).unwrap();
     let local = taken[0].local_addr().unwrap();
-    let error = bind_all(&[local]).unwrap_err();
+    let error = bind_all(&[local], DEFAULT_BACKLOG).unwrap_err();
     assert!(
       error.to_string().starts_with(&format!("binding {local}")),
       "{error:#}"

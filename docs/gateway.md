@@ -339,7 +339,7 @@ first load at `INFO`. A later refresh that changes its entry count logs at `DEBU
 
 Shutdown events use `INFO`. The gateway logs the shutdown signal name, the open
 connection count before the drain and `Rilgate stopped` at the end. A drain that
-exceeds 30 seconds logs `WARN` and closes the remaining connections.
+exceeds `server.shutdown_timeout` (default 30 seconds) logs `WARN` and closes the remaining connections.
 
 A proxied request that fails with 502 or 504 because of an upstream error logs
 `Upstream requests are failing` at `WARN`, at most once every 10 seconds, with the
@@ -379,16 +379,16 @@ verify TLS against the upstream hostname. Each GET sends the configured
 other client headers stay out of the request. Host follows
 `server.upstream.preserve_host`. Only status 200 with media type `text/html` or
 `application/xhtml+xml` and no content encoding other than `identity` is parsed.
-Redirects must preserve the original scheme, host and port; at most three
-redirects are followed.
+Redirects must preserve the original scheme, host and port; at most
+`max_redirects` (default 3) redirects are followed.
 
 The incremental parser reads only `<meta>` elements in the head and skips
 comments and the content of `script`, `style`, `title`, `textarea`, `noscript`
-and `template`. Reading stops at `</head>`, the first `<body>` element or 512
-KiB. Tags already read at the size limit are kept. The configurable
+and `template`. Reading stops at `</head>`, the first `<body>` element or
+`max_page_size` (default 512 KiB). Tags already read at the size limit are kept. The configurable
 `site.open_graph.tags` allowlist defaults to `og:`, `twitter:` and `fediverse:`
 prefixes plus `description`, `keywords` and `author`. Names use ASCII lowercase
-and must consist of `a-z`, `0-9`, `:`, `_`, `.` and `-`. Up to 32 tags are kept
+and must consist of `a-z`, `0-9`, `:`, `_`, `.` and `-`. Up to `max_tags` (default 32) tags are kept
 in document order, including repeated names. Names longer than 64 bytes are
 skipped; content drops control characters, turns tabs and line breaks into
 spaces, and is truncated to 1024 bytes at a character boundary. Fetched tags
@@ -396,7 +396,8 @@ keep `property` when the element has that attribute, otherwise `name`. Override
 tags use `property` when the tag name contains a colon and `name` otherwise.
 Template autoescaping protects attribute values.
 
-At most 16 fetches run concurrently, each bounded by 10 seconds. Concurrent
+At most `max_concurrent_fetches` (default 16) fetches run concurrently, each bounded by
+`fetch_timeout` (default 10 seconds). Concurrent
 lookups of one key share a fetch. A full fetch limit returns without tags and
 caches nothing. Connection errors, fetch deadlines, status, media type or encoding
 rejections and redirect rejections use `negative_ttl`. Successful empty pages

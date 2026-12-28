@@ -202,6 +202,8 @@ impl PolicyEngine {
     if let Some(honeypot) = &signals.honeypot {
       honeypot.validate()?;
     }
+    signals.feeds.validate()?;
+    signals.host_load.validate()?;
     ensure!(
       source.len() <= 128,
       "policy: at most 128 rules and thresholds are supported"

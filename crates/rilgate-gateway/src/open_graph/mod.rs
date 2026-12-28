@@ -13,11 +13,6 @@ use tokio::sync::Semaphore;
 
 mod html;
 
-const MAX_CONCURRENT_FETCHES: usize = 16;
-const FETCH_TIMEOUT: Duration = Duration::from_secs(10);
-const MAX_BODY_BYTES: usize = 512 * 1024;
-const MAX_REDIRECTS: usize = 3;
-const MAX_TAGS: usize = 32;
 const MAX_NAME_BYTES: usize = 64;
 const MAX_CONTENT_BYTES: usize = 1024;
 const MAX_HEADER_VALUE_BYTES: usize = 1024;
@@ -55,12 +50,13 @@ impl OpenGraphService {
     geoip: &rilgate_policy::GeoDatabases,
   ) -> Result<Self> {
     config.validate()?;
+    let max_redirects = config.max_redirects;
     let client = reqwest::Client::builder()
       .no_proxy()
       .referer(false)
-      .redirect(reqwest::redirect::Policy::custom(|attempt| {
+      .redirect(reqwest::redirect::Policy::custom(move |attempt| {
         let previous = attempt.previous();
-        if previous.len() > MAX_REDIRECTS {
+        if previous.len() > max_redirects {
           return attempt.error("redirect limit exceeded");
         }
         if previous
@@ -71,7 +67,7 @@ impl OpenGraphService {
         }
         attempt.follow()
       }))
-      .timeout(FETCH_TIMEOUT)
+      .timeout(config.fetch_timeout)
       .build()?;
     Ok(Self {
       cache: Cache::builder()
@@ -79,9 +75,9 @@ impl OpenGraphService {
         .expire_after(EntryExpiry)
         .build(),
       condition: ArcSwap::from_pointee(config.compile_condition(sets, geoip)?),
+      slots: Semaphore::new(config.max_concurrent_fetches),
       config,
       client,
-      slots: Semaphore::new(MAX_CONCURRENT_FETCHES),
     })
   }
 
@@ -191,7 +187,8 @@ impl OpenGraphService {
         .cache
         .try_get_with(key, async {
           let _slot = service.slots.try_acquire().map_err(|_| ())?;
-          let result = tokio::time::timeout(FETCH_TIMEOUT, service.fetch(url, headers)).await;
+          let result =
+            tokio::time::timeout(service.config.fetch_timeout, service.fetch(url, headers)).await;
           let tags = result.ok().and_then(Result::ok);
           let failed = tags.is_none();
           Ok::<_, ()>(Entry {
@@ -256,13 +253,13 @@ impl OpenGraphService {
     let mut tags = Vec::new();
     let mut body = Vec::new();
     let mut scanner = html::HeadScanner::default();
-    while body.len() < MAX_BODY_BYTES && tags.len() < MAX_TAGS {
+    while body.len() < self.config.max_page_bytes && tags.len() < self.config.max_tags {
       let Some(chunk) = response.chunk().await? else {
         break;
       };
-      body.extend_from_slice(&chunk[..chunk.len().min(MAX_BODY_BYTES - body.len())]);
+      body.extend_from_slice(&chunk[..chunk.len().min(self.config.max_page_bytes - body.len())]);
       let head_ended = scanner.scan(&body, &mut |meta| {
-        if tags.len() < MAX_TAGS
+        if tags.len() < self.config.max_tags
           && let Some(tag) = self.tag(meta)
         {
           tags.push(tag);

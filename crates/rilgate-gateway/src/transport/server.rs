@@ -40,8 +40,6 @@ use tokio::{
   task::JoinSet,
 };
 
-const SHUTDOWN_DRAIN: Duration = Duration::from_secs(30);
-const WEBSOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 const WEBSOCKET_BUFFER_BYTES: usize = 16 * 1024;
 const WEBSOCKET_MAX_MESSAGE_BYTES: usize = 4096;
 const WEBSOCKET_RELAY_CHUNK_BYTES: usize = 8192;
@@ -247,7 +245,8 @@ impl Gateway {
     let _ = stop.send(true);
     self.proxy.cleanup().await;
     self.operations_proxy.cleanup().await;
-    if tokio::time::timeout(SHUTDOWN_DRAIN, async {
+    let drain = self.state.cfg.server.shutdown_timeout;
+    if tokio::time::timeout(drain, async {
       while connections.join_next().await.is_some() {}
     })
     .await
@@ -255,7 +254,7 @@ impl Gateway {
     {
       tracing::warn!(
         connections = connections.len(),
-        drain_seconds = SHUTDOWN_DRAIN.as_secs(),
+        drain_seconds = drain.as_secs(),
         "Connection drain timed out, closing open connections"
       );
       connections.abort_all();
@@ -724,7 +723,8 @@ impl Handler {
       .await
       .map_err(|error| ApiError::Internal(anyhow::anyhow!(error)))?;
     session.set_read_timeout(None);
-    session.set_write_timeout(Some(WEBSOCKET_WRITE_TIMEOUT));
+    let write_timeout = self.state.cfg.server.websocket_write_timeout;
+    session.set_write_timeout(Some(write_timeout));
     let (socket, mut bridge) = tokio::io::duplex(WEBSOCKET_BUFFER_BYTES);
     let socket = tokio_tungstenite::WebSocketStream::from_raw_socket(
       socket,
@@ -751,7 +751,7 @@ impl Handler {
       loop {
         tokio::select! {
           chunk = session.read_request_body() => match chunk {
-            Ok(Some(chunk)) => { tokio::time::timeout(WEBSOCKET_WRITE_TIMEOUT, bridge.write_all(&chunk)).await.map_err(|_| anyhow::anyhow!("WebSocket backpressure timeout"))??; }
+            Ok(Some(chunk)) => { tokio::time::timeout(write_timeout, bridge.write_all(&chunk)).await.map_err(|_| anyhow::anyhow!("WebSocket backpressure timeout"))??; }
             Ok(None) => break,
             Err(error) => return Err(anyhow::anyhow!(error)),
           },

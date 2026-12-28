@@ -433,7 +433,8 @@ or overflow.
 | `server.upstream.max_body_size` | `16MiB` |
 | `server.upstream.client_ip_headers` | `[x-forwarded-for, x-real-ip, forwarded]`, replaced with the resolved client address; `[]` forwards them unchanged |
 | `server.upstream.strip_headers` | `[]`, extra headers removed from untrusted peers (at most 64 HTTP header names) |
-| `server.upstream.timeout.connect`, `.read` | `5s`, `30s` |
+| `server.upstream.timeout.connect`, `.read`, `.idle` | `5s`, `30s`, `90s` |
+| `server.upstream.dns_ttl` | `1m` (1s to 1h) |
 | `server.max_connections`, `.max_requests`, `.h2_max_streams` | `1024`, `512`, `64` |
 | `server.max_connections_per_client` | `64`, range `1..1000000`, open connections per client network |
 | `server.header_timeout`, `.idle_timeout` | `10s`, `60s`, each from `1ms` to `10m` |
@@ -441,6 +442,9 @@ or overflow.
 | `server.client_ip_header` | none, use `X-Forwarded-For` from trusted peers |
 | `server.decision_log` | `off`, log no policy decisions |
 | `server.request_timeout` | `30s` |
+| `server.websocket_write_timeout` | `5s` (100ms to 1m) |
+| `server.shutdown_timeout` | `30s` (1s to 10m) |
+| `server.backlog` | `1024` (1 to 65535) |
 | `site.name`, `.url`, `.brand_id`, `.base_path`, `.stylesheet` | `Rilgate`, `https://rilgate.com`, `rilgate`, `/.well-known/<brand_id>`, `css/rilgate.css` |
 | `site.logo.image`, `.dark_image`, `.alt` | none, none, `site.name` |
 | `site.resources.directory`, `.seed` | none, `if_empty` |
@@ -464,14 +468,16 @@ or overflow.
 | `pow.algorithms.randomx.verify.remote.tls.ca`, `.client_cert`, `.client_key` | none (all required in production; client cert and key must be paired; absent CA uses webpki roots in development) |
 | `pow.algorithms.randomx.difficulty.base`, `.score_step`, `.max` | `1000`, `10`, `32000` |
 | `pow.algorithms.randomx.browser.module` | `/static/js/solvers/randomx/solver.js` |
+| `signals.feeds.timeout`, `.first_load_retry`, `.retry` | `30s` (1s to 10m), `15s` (1s to `retry`), `5m` (1m to 1d) |
+| `signals.host_load.interval` | `5s` (1s to 1m) |
 | `signals.ip_sets.<name>.refresh`, `.max_stale` | `24h` (1m to 30d), `7d` (refresh to 30d) |
 | `signals.asn_sets.<name>.refresh`, `.max_stale` | `24h` (1m to 30d), `7d` (refresh to 30d) |
 
 When `pow.stratum_pool` is enabled, its defaults are:
 
 - One pool named `default`, at `127.0.0.1:3333`, with login `x+{difficulty}` and password `x`.
-- No proxies, TLS disabled, failover timeout `15s`, failover cooldown `30s`, and agent `rilgate/<version>`.
-- Connect timeout `5s` and submit timeout `20s`.
+- No proxies, TLS disabled, failover timeout `15s`, failover cooldown `30s`, `2` job attempts, and agent `rilgate/<version>`.
+- Connect timeout `5s`, submit timeout `20s` and keepalive interval `1m`.
 - Session capacity `64` and session TTL `15m`; browser admission and share limits
   follow [pool session configuration](#stratum-pools-and-proxies).
 - Job-session mode `pooled`, maximum `16`, and idle `1m`.
@@ -639,6 +645,12 @@ continues and fills the cache after that deadline. `max_entries` accepts 1 throu
 1,000,000. The cache is in memory per process. Its key contains the request host
 and upstream path. `include_query: true` also includes the query in the key and
 prefetch URL; the default shares one lookup across query variants.
+
+`fetch_timeout` (default `10s`) limits the fetch in the background and accepts `timeout`
+through `1m`. `max_concurrent_fetches` (`16`, 1 to 256) limits the load on the upstream; a
+page over the limit has no preview tags. `max_page_size` (`512KiB`, `1KiB` to `4MiB`) is how
+much of a page is read. `max_redirects` (`3`, 0 to 10) counts redirects on the same origin,
+and `max_tags` (`32`, 1 to 128) limits the tags of one page.
 
 `request_headers` replaces the default map, including when it is empty. Client
 headers are never copied. Names are case-insensitive and stored lowercase; at

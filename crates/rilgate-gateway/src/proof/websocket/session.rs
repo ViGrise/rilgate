@@ -19,6 +19,7 @@ pub async fn handle(socket: WebSocket, state: AppState, difficulty: u64, host: S
 }
 
 async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) -> Result<()> {
+  let write_timeout = state.cfg.server.websocket_write_timeout;
   if state.pow.verification(PowAlgorithm::RandomX) != PowVerification::PoolShare {
     return Err(anyhow!("WebSocket verification is disabled"));
   }
@@ -29,6 +30,7 @@ async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) 
     Err(error) => {
       send_ws(
         &mut ws_tx,
+        write_timeout,
         ServerWsMessage::Error {
           message: "Stratum pool connection unavailable".into(),
           code: error
@@ -44,6 +46,7 @@ async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) 
 
   send_ws(
     &mut ws_tx,
+    write_timeout,
     messages::job(
       stratum.current_job.clone(),
       difficulty,
@@ -61,16 +64,16 @@ async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) 
   let mut rejected = 0;
   loop {
     if rejected >= state.cfg.pow.stratum_pool.max_rejected_shares {
-      tokio::time::timeout(Duration::from_secs(5), ws_tx.send(Message::Close(None))).await??;
+      tokio::time::timeout(write_timeout, ws_tx.send(Message::Close(None))).await??;
       return Ok(());
     }
     tokio::select! {
       _ = sleep_until(share_deadline) => {
-        tokio::time::timeout(Duration::from_secs(5), ws_tx.send(Message::Close(None))).await??;
+        tokio::time::timeout(write_timeout, ws_tx.send(Message::Close(None))).await??;
         return Ok(());
       }
       _ = sleep_until(session_deadline) => {
-        send_ws(&mut ws_tx, ServerWsMessage::Error { code: None, message: "Proof-of-work session expired".into() }).await?;
+        send_ws(&mut ws_tx, write_timeout, ServerWsMessage::Error { code: None, message: "Proof-of-work session expired".into() }).await?;
         return Ok(());
       }
       _ = async {
@@ -80,7 +83,7 @@ async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) 
           std::future::pending::<()>().await;
         }
       } => {
-        send_ws(&mut ws_tx, ServerWsMessage::Error { code: None, message: "Stratum pool share acceptance timed out".into() }).await?;
+        send_ws(&mut ws_tx, write_timeout, ServerWsMessage::Error { code: None, message: "Stratum pool share acceptance timed out".into() }).await?;
         return Ok(());
       }
       _ = async {
@@ -113,6 +116,7 @@ async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) 
             if pending_submit.is_some() {
               send_ws(
                 &mut ws_tx,
+                write_timeout,
                 ServerWsMessage::Rejected {
                   reason: "A share submission is already pending".to_string(),
                 },
@@ -124,12 +128,14 @@ async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) 
             if submitted.contains(&submitted_share) {
               send_ws(
                 &mut ws_tx,
+                write_timeout,
                 ServerWsMessage::Rejected {
                   reason: "Share was already submitted".into(),
                 },
               ).await?;
               send_ws(
                 &mut ws_tx,
+                write_timeout,
                 messages::job(stratum.current_job.clone(), difficulty, state.cfg.pow.nonce_offset),
               ).await?;
               continue;
@@ -142,25 +148,26 @@ async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) 
               })
             });
             if !eligible {
-              send_ws(&mut ws_tx, ServerWsMessage::Rejected {
+              send_ws(&mut ws_tx, write_timeout, ServerWsMessage::Rejected {
                 reason: "Share must meet the pool target and the required difficulty of a recent job".into(),
               }).await?;
               send_ws(
                 &mut ws_tx,
+                write_timeout,
                 messages::job(stratum.current_job.clone(), difficulty, state.cfg.pow.nonce_offset),
               ).await?;
               continue;
             }
             if let Err(seconds) = state.limiter.check_global() {
-              send_ws(&mut ws_tx, ServerWsMessage::Rejected { reason: format!("Proof quota exceeded; retry after {seconds} seconds") }).await?;
+              send_ws(&mut ws_tx, write_timeout, ServerWsMessage::Rejected { reason: format!("Proof quota exceeded; retry after {seconds} seconds") }).await?;
               continue;
             }
             let job = stratum.recent_job(&job_id).expect("Eligible recent job");
             if let Err(error) = state.pow.verify_pool_share(job, &nonce, &result,
               (Instant::now() + state.cfg.pow.stratum_pool.submit_timeout).min(session_deadline).min(share_deadline).into_std()).await {
               tracing::debug!(?error, "Share verification failed");
-              send_ws(&mut ws_tx, ServerWsMessage::Rejected { reason: "Share hash verification failed".into() }).await?;
-              send_ws(&mut ws_tx, messages::job(stratum.current_job.clone(), difficulty, state.cfg.pow.nonce_offset)).await?;
+              send_ws(&mut ws_tx, write_timeout, ServerWsMessage::Rejected { reason: "Share hash verification failed".into() }).await?;
+              send_ws(&mut ws_tx, write_timeout, messages::job(stratum.current_job.clone(), difficulty, state.cfg.pow.nonce_offset)).await?;
               continue;
             }
             rejected -= 1;
@@ -182,6 +189,7 @@ async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) 
             // Submissions remain pending until the pool responds, even during job rotation.
             send_ws(
               &mut ws_tx,
+              write_timeout,
               messages::job(job,difficulty,state.cfg.pow.nonce_offset),
             ).await?;
           }
@@ -195,13 +203,14 @@ async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) 
 
             if accepted {
               let receipt = state.pow.issue_stratum_pool_receipt(difficulty, host.clone())?;
-              send_ws(&mut ws_tx, ServerWsMessage::Accepted { receipt }).await?;
+              send_ws(&mut ws_tx, write_timeout, ServerWsMessage::Accepted { receipt }).await?;
               return Ok(());
             }
 
             rejected += 1;
             send_ws(
               &mut ws_tx,
+              write_timeout,
               ServerWsMessage::Rejected {
                 reason: error
                   .unwrap_or_else(|| "Stratum pool rejected the share".to_string()),
@@ -211,6 +220,7 @@ async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) 
 
             send_ws(
               &mut ws_tx,
+              write_timeout,
               messages::job(stratum.current_job.clone(),difficulty,state.cfg.pow.nonce_offset),
             )
             .await?;
@@ -223,10 +233,11 @@ async fn run(socket: WebSocket, state: AppState, difficulty: u64, host: String) 
 
 async fn send_ws(
   sink: &mut futures_util::stream::SplitSink<WebSocket, Message>,
+  write_timeout: Duration,
   message: ServerWsMessage,
 ) -> Result<()> {
   tokio::time::timeout(
-    Duration::from_secs(5),
+    write_timeout,
     sink.send(Message::Text(serde_json::to_string(&message)?.into())),
   )
   .await

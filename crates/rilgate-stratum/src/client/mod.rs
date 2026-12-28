@@ -17,7 +17,6 @@ use rilgate_protocol::StratumJob;
 
 // Shares for the last jobs go to the pool, which decides whether each job is still valid.
 const RECENT_JOBS: usize = 3;
-const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(60);
 
 #[derive(Debug)]
 pub enum StratumEvent {
@@ -39,6 +38,7 @@ pub struct StratumSession {
   pub current_job: StratumJob,
   recent_jobs: VecDeque<StratumJob>,
   submit_timeout: Duration,
+  keepalive_interval: Duration,
   pool_name: String,
   requested_difficulty: u64,
   mismatch_reported: bool,
@@ -152,6 +152,7 @@ impl StratumSession {
       recent_jobs: VecDeque::from([current_job.clone()]),
       current_job,
       submit_timeout: cfg.submit_timeout,
+      keepalive_interval: cfg.keepalive_interval,
       pool_name: cfg.name.clone(),
       requested_difficulty: difficulty,
       mismatch_reported: false,
@@ -188,7 +189,7 @@ impl StratumSession {
   }
 
   pub fn keepalive_interval(&self) -> Option<Duration> {
-    self.keepalive.then_some(KEEPALIVE_INTERVAL)
+    self.keepalive.then_some(self.keepalive_interval)
   }
 
   pub async fn send_keepalive(&mut self) -> Result<()> {

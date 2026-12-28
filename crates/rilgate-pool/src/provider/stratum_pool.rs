@@ -99,8 +99,6 @@ pub struct StratumPoolProvider {
   last_warning_ms: AtomicU64,
 }
 
-const CONNECT_ATTEMPTS: usize = 2;
-
 impl StratumPoolProvider {
   pub fn new(config: StratumPoolConfig) -> Result<Self> {
     config.validate()?;
@@ -220,7 +218,7 @@ impl StratumPoolProvider {
       return self.open_ephemeral(difficulty).await;
     }
     let mut last_error = None;
-    for _ in 0..CONNECT_ATTEMPTS {
+    for _ in 0..self.config.job_attempts {
       match self.session(difficulty)?.current_job().await {
         Ok(job) => return Ok(job),
         Err(error) => last_error = Some(error),

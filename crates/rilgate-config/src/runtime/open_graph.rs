@@ -8,6 +8,11 @@ pub struct OpenGraphConfig {
   pub negative_ttl: Duration,
   pub timeout: Duration,
   pub max_entries: u64,
+  pub fetch_timeout: Duration,
+  pub max_concurrent_fetches: usize,
+  pub max_page_bytes: usize,
+  pub max_redirects: usize,
+  pub max_tags: usize,
   pub include_query: bool,
   pub tags: crate::schema::site::OpenGraphTags,
   pub when: Option<rilgate_policy::policy::schema::Condition>,
@@ -58,6 +63,26 @@ impl OpenGraphConfig {
     ensure!(
       (1..=1_000_000).contains(&self.max_entries),
       "site.open_graph.max_entries: expected 1 to 1000000"
+    );
+    ensure!(
+      (self.timeout..=Duration::from_secs(60)).contains(&self.fetch_timeout),
+      "site.open_graph.fetch_timeout: expected timeout to 1m"
+    );
+    ensure!(
+      (1..=256).contains(&self.max_concurrent_fetches),
+      "site.open_graph.max_concurrent_fetches: expected 1 to 256"
+    );
+    ensure!(
+      (1024..=4 * 1024 * 1024).contains(&self.max_page_bytes),
+      "site.open_graph.max_page_size: expected 1KiB to 4MiB"
+    );
+    ensure!(
+      self.max_redirects <= 10,
+      "site.open_graph.max_redirects: expected 0 to 10"
+    );
+    ensure!(
+      (1..=128).contains(&self.max_tags),
+      "site.open_graph.max_tags: expected 1 to 128"
     );
     ensure!(
       self.request_headers.len() <= 16,

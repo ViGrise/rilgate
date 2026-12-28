@@ -7,6 +7,10 @@ pub struct UpstreamConfig {
   pub strip_headers: Vec<http::HeaderName>,
   pub connect_timeout: std::time::Duration,
   pub read_timeout: std::time::Duration,
+  /// How long an unused connection stays open for the next request.
+  pub idle_timeout: std::time::Duration,
+  /// How long the addresses of the upstream host are used before the next lookup.
+  pub dns_ttl: std::time::Duration,
 }
 
 impl UpstreamConfig {
@@ -34,6 +38,15 @@ impl UpstreamConfig {
         && (!self.read_timeout.is_zero()
           && self.read_timeout <= std::time::Duration::from_secs(31_536_000)),
       "server.upstream.timeout: timeouts must be positive and at most one year"
+    );
+    let bounds = std::time::Duration::from_secs(1)..=std::time::Duration::from_secs(3600);
+    ensure!(
+      bounds.contains(&self.idle_timeout),
+      "server.upstream.timeout.idle: expected 1s to 1h"
+    );
+    ensure!(
+      bounds.contains(&self.dns_ttl),
+      "server.upstream.dns_ttl: expected 1s to 1h"
     );
     Ok(())
   }

@@ -24,6 +24,9 @@ pub struct Server {
   pub client_ip_header: Option<String>,
   pub decision_log: crate::runtime::DecisionLog,
   pub request_timeout: Time,
+  pub websocket_write_timeout: Time,
+  pub shutdown_timeout: Time,
+  pub backlog: u32,
 }
 impl Default for Server {
   fn default() -> Self {
@@ -42,6 +45,9 @@ impl Default for Server {
       client_ip_header: None,
       decision_log: Default::default(),
       request_timeout: Time(defaults::DEFAULT_REQUEST_TIMEOUT),
+      websocket_write_timeout: Time(defaults::DEFAULT_WEBSOCKET_WRITE_TIMEOUT),
+      shutdown_timeout: Time(defaults::DEFAULT_SHUTDOWN_TIMEOUT),
+      backlog: defaults::DEFAULT_BACKLOG,
     }
   }
 }
@@ -74,6 +80,7 @@ pub struct Upstream {
   pub client_ip_headers: Vec<String>,
   pub strip_headers: Vec<String>,
   pub timeout: Timeout,
+  pub dns_ttl: Time,
 }
 impl Default for Upstream {
   fn default() -> Self {
@@ -86,6 +93,7 @@ impl Default for Upstream {
         .into(),
       strip_headers: vec![],
       timeout: Timeout::default(),
+      dns_ttl: Time(defaults::DEFAULT_UPSTREAM_DNS_TTL),
     }
   }
 }
@@ -94,12 +102,14 @@ impl Default for Upstream {
 pub struct Timeout {
   pub connect: Time,
   pub read: Time,
+  pub idle: Time,
 }
 impl Default for Timeout {
   fn default() -> Self {
     Self {
       connect: Time(defaults::DEFAULT_UPSTREAM_CONNECT_TIMEOUT),
       read: Time(defaults::DEFAULT_UPSTREAM_READ_TIMEOUT),
+      idle: Time(defaults::DEFAULT_UPSTREAM_IDLE_TIMEOUT),
     }
   }
 }

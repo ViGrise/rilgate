@@ -100,6 +100,9 @@ impl Document {
         .context("server.client_ip_header: expected an HTTP header name")?,
       decision_log: self.server.decision_log,
       request_timeout: self.server.request_timeout.0,
+      websocket_write_timeout: self.server.websocket_write_timeout.0,
+      shutdown_timeout: self.server.shutdown_timeout.0,
+      backlog: self.server.backlog,
     })
   }
 
@@ -119,6 +122,8 @@ impl Document {
         .context("server.upstream.strip_headers: expected HTTP header names")?,
       connect_timeout: self.server.upstream.timeout.connect.0,
       read_timeout: self.server.upstream.timeout.read.0,
+      idle_timeout: self.server.upstream.timeout.idle.0,
+      dns_ttl: self.server.upstream.dns_ttl.0,
     })
   }
 }

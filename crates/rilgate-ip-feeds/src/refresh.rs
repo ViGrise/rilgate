@@ -1,7 +1,6 @@
-use crate::{
-  FIRST_LOAD_RETRY, FIRST_RETRY, FeedClient, FeedParse, Fetched, JITTER_FRACTION, Validators,
-};
+use crate::{FeedClient, FeedParse, Fetched, JITTER_FRACTION, Validators};
 use anyhow::Result;
+use rilgate_policy::policy::schema::FeedDefinition;
 use rilgate_policy::{FeedSet, FeedSets, Progress};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -81,11 +80,12 @@ pub async fn refresh_once<I: FeedParse>(
 
 /// The delay before the next fetch after a number of consecutive failures.
 ///
-/// A set that has never loaded retries quickly, up to [`FIRST_RETRY`], because
+/// A set that has never loaded retries quickly, up to `feeds.retry`, because
 /// it holds the instance out of readiness. A loaded set keeps serving its last
-/// snapshot and backs off from [`FIRST_RETRY`] up to the refresh interval.
+/// snapshot and backs off from `feeds.retry` up to the refresh interval.
 /// Every delay adds up to [`JITTER_FRACTION`] so instances drift apart.
 pub fn next_delay(
+  feeds: &FeedDefinition,
   consecutive_failures: u32,
   loaded: bool,
   refresh: Duration,
@@ -98,9 +98,12 @@ pub fn next_delay(
       .checked_shl(consecutive_failures - 1)
       .unwrap_or(u32::MAX);
     if loaded {
-      FIRST_RETRY.saturating_mul(factor).min(refresh)
+      feeds.retry.saturating_mul(factor).min(refresh)
     } else {
-      FIRST_LOAD_RETRY.saturating_mul(factor).min(FIRST_RETRY)
+      feeds
+        .first_load_retry
+        .saturating_mul(factor)
+        .min(feeds.retry)
     }
   };
   base + base.mul_f64(JITTER_FRACTION * jitter)
@@ -112,6 +115,7 @@ pub fn next_delay(
 /// its last success. Otherwise the saved retry time applies. Data that never
 /// loaded and has no saved retry time is due at once.
 pub fn resume_delay(
+  feeds: &FeedDefinition,
   age: Option<Duration>,
   consecutive_failures: u32,
   next_attempt: Option<Instant>,
@@ -119,7 +123,7 @@ pub fn resume_delay(
   jitter: f64,
 ) -> Duration {
   match (age, consecutive_failures, next_attempt) {
-    (Some(age), 0, _) => next_delay(0, true, refresh.saturating_sub(age), jitter),
+    (Some(age), 0, _) => next_delay(feeds, 0, true, refresh.saturating_sub(age), jitter),
     (_, _, Some(at)) => at.saturating_duration_since(Instant::now()),
     _ => Duration::ZERO,
   }
@@ -128,7 +132,10 @@ pub fn resume_delay(
 /// Starts a background refresher for every remote set in the registry.
 ///
 /// Dropping the returned handle stops the refreshers.
-pub fn spawn<I: FeedParse>(sets: &FeedSets<I>) -> Result<crate::Refreshers> {
+pub fn spawn<I: FeedParse>(
+  sets: &FeedSets<I>,
+  feeds: &FeedDefinition,
+) -> Result<crate::Refreshers> {
   let remotes: Vec<_> = sets
     .iter()
     .filter_map(|set| Some((Arc::downgrade(set), set.remote()?.clone())))
@@ -136,10 +143,11 @@ pub fn spawn<I: FeedParse>(sets: &FeedSets<I>) -> Result<crate::Refreshers> {
   if remotes.is_empty() {
     return Ok(crate::Refreshers::default());
   }
-  let client = Arc::new(FeedClient::new()?);
+  let client = Arc::new(FeedClient::new(feeds.timeout)?);
   let mut refreshers = crate::Refreshers::default();
   for (set, remote) in remotes {
     let client = client.clone();
+    let feeds = feeds.clone();
     refreshers.tasks.push(tokio::spawn(async move {
       let Some(current) = set.upgrade() else {
         return;
@@ -148,6 +156,7 @@ pub fn spawn<I: FeedParse>(sets: &FeedSets<I>) -> Result<crate::Refreshers> {
       let mut validators = saved.markers;
       let mut failures = saved.consecutive_failures;
       let first_delay = resume_delay(
+        &feeds,
         current.status().age,
         failures,
         saved.next_attempt,
@@ -166,7 +175,7 @@ pub fn spawn<I: FeedParse>(sets: &FeedSets<I>) -> Result<crate::Refreshers> {
           _ => 0,
         };
         let loaded = set.status().loaded;
-        let delay = next_delay(failures, loaded, remote.refresh, fastrand::f64());
+        let delay = next_delay(&feeds, failures, loaded, remote.refresh, fastrand::f64());
         set.save_progress(Progress {
           markers: validators.clone(),
           consecutive_failures: failures,

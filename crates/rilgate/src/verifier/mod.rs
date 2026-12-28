@@ -5,6 +5,7 @@ use http_body_util::{BodyExt, Full, Limited};
 use hyper::{body::Incoming, server::conn::http1, service::service_fn};
 use hyper_util::rt::TokioIo;
 use rilgate_config::assembly::verifier::VerifierConfig;
+use rilgate_config::defaults::DEFAULT_BACKLOG;
 use rilgate_pow_randomx::{HashError, LocalHasher, RandomXHasher};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
 use serde::Deserialize;
@@ -309,8 +310,8 @@ pub async fn run(config: VerifierConfig) -> Result<()> {
     config.serve.queue,
     config.metrics,
   );
-  let listener = crate::cli::serve::bind_all(&[config.listen])?.remove(0);
-  let operations = crate::cli::serve::bind_all(&config.operations)?;
+  let listener = crate::cli::serve::bind_all(&[config.listen], DEFAULT_BACKLOG)?.remove(0);
+  let operations = crate::cli::serve::bind_all(&config.operations, DEFAULT_BACKLOG)?;
   let connections = Arc::new(Semaphore::new(config.serve.max_connections));
   let mut tasks = tokio::task::JoinSet::new();
   let mut operations_tasks = tokio::task::JoinSet::new();

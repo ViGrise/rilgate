@@ -188,6 +188,7 @@ pub struct StratumPool {
   pub failover: Failover,
   pub agent: String,
   pub timeout: PoolTimeout,
+  pub keepalive_interval: Time,
   pub sessions: Sessions,
   pub job_sessions: JobSessions,
 }
@@ -205,6 +206,7 @@ impl Default for StratumPool {
       failover: Failover::default(),
       agent: defaults::DEFAULT_POOL_AGENT.into(),
       timeout: PoolTimeout::default(),
+      keepalive_interval: Time(defaults::DEFAULT_POOL_KEEPALIVE_INTERVAL),
       sessions: Sessions::default(),
       job_sessions: JobSessions::default(),
     }
@@ -243,6 +245,7 @@ impl Default for Login {
 pub struct Failover {
   pub timeout: Time,
   pub cooldown: Time,
+  pub job_attempts: usize,
   pub probe_interval: Option<Time>,
 }
 impl Default for Failover {
@@ -250,6 +253,7 @@ impl Default for Failover {
     Self {
       timeout: Time(defaults::DEFAULT_POOL_FAILOVER_TIMEOUT),
       cooldown: Time(defaults::DEFAULT_POOL_FAILOVER_COOLDOWN),
+      job_attempts: defaults::DEFAULT_POOL_JOB_ATTEMPTS,
       probe_interval: None,
     }
   }

@@ -19,6 +19,14 @@ pub const DEFAULT_DNS_MAX_ENTRIES: usize = 65_536;
 // policy.score.debug_header
 pub const DEFAULT_DEBUG_HEADER: &str = "x-pow-weight";
 
+// signals.feeds
+pub const DEFAULT_FEED_TIMEOUT: Duration = Duration::from_secs(30);
+pub const DEFAULT_FEED_FIRST_LOAD_RETRY: Duration = Duration::from_secs(15);
+pub const DEFAULT_FEED_RETRY: Duration = Duration::from_secs(5 * 60);
+
+// signals.host_load
+pub const DEFAULT_HOST_LOAD_INTERVAL: Duration = Duration::from_secs(5);
+
 // signals.ip_sets and signals.asn_sets
 pub const DEFAULT_FEED_REFRESH: Duration = Duration::from_secs(24 * 3600);
 pub const DEFAULT_FEED_MAX_STALE: Duration = Duration::from_secs(7 * 24 * 3600);

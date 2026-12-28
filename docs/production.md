@@ -287,7 +287,7 @@ connections. If a strict cluster-wide quota is required, multiple independent ed
 need a common quota service or a load-balancer policy. The Caddy example does not
 provide shared quotas.
 
-Before you stop an instance, drain traffic at the load balancer. The gateway accepts no new connections. It allows up to 30 seconds for connection drain. The deployment
+Before you stop an instance, drain traffic at the load balancer. The gateway accepts no new connections. It allows `server.shutdown_timeout` (default 30 seconds) for connection drain. Keep this time below the stop timeout of the service manager or container. The deployment
 examples allow 45 seconds before forced termination. Long-lived application WebSockets
 can be interrupted and clients must reconnect.
 

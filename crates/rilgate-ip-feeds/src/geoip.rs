@@ -1,8 +1,7 @@
-use crate::{
-  FIRST_RETRY, FeedClient, FetchOptions, Fetched, GeoState, Outcome, next_delay, resume_delay,
-};
+use crate::{FeedClient, FetchOptions, Fetched, GeoState, Outcome, next_delay, resume_delay};
 use anyhow::{Context, Result, bail, ensure};
 use rilgate_policy::geoip::MAX_DATABASE_BYTES;
+use rilgate_policy::policy::schema::FeedDefinition;
 use rilgate_policy::{GeoDatabase, GeoDatabases, GeoSource, Progress};
 use std::io::Read;
 use std::sync::Arc;
@@ -19,9 +18,9 @@ pub struct GeoRefresher {
 }
 
 impl GeoRefresher {
-  pub fn new() -> Result<Self> {
+  pub fn new(timeout: Duration) -> Result<Self> {
     Ok(Self {
-      client: FeedClient::new()?,
+      client: FeedClient::new(timeout)?,
       maxmind_base: MAXMIND_DOWNLOAD_BASE.to_string(),
       max_bytes: MAX_DATABASE_BYTES,
     })
@@ -157,15 +156,16 @@ fn database_buffer(expected: u64, max_bytes: usize) -> Vec<u8> {
 /// Starts a background refresher for every database in the registry.
 ///
 /// Dropping the returned handle stops the refreshers.
-pub fn spawn_geoip(databases: &GeoDatabases) -> Result<crate::Refreshers> {
+pub fn spawn_geoip(databases: &GeoDatabases, feeds: &FeedDefinition) -> Result<crate::Refreshers> {
   let targets: Vec<_> = databases.iter().map(Arc::downgrade).collect();
   if targets.is_empty() {
     return Ok(crate::Refreshers::default());
   }
-  let refresher = Arc::new(GeoRefresher::new()?);
+  let refresher = Arc::new(GeoRefresher::new(feeds.timeout)?);
   let mut refreshers = crate::Refreshers::default();
   for target in targets {
     let refresher = refresher.clone();
+    let feeds = feeds.clone();
     refreshers.tasks.push(tokio::spawn(async move {
       let Some(database) = target.upgrade() else {
         return;
@@ -174,10 +174,11 @@ pub fn spawn_geoip(databases: &GeoDatabases) -> Result<crate::Refreshers> {
       let mut state = saved.markers;
       let mut failures = saved.consecutive_failures;
       let first_delay = resume_delay(
+        &feeds,
         database.loaded_age(),
         failures,
         saved.next_attempt,
-        database.refresh().max(FIRST_RETRY),
+        database.refresh().max(feeds.retry),
         fastrand::f64(),
       );
       drop(database);
@@ -191,7 +192,7 @@ pub fn spawn_geoip(databases: &GeoDatabases) -> Result<crate::Refreshers> {
           Outcome::Failed => failures.saturating_add(1),
           _ => 0,
         };
-        let delay = retry_delay(&database, failures);
+        let delay = retry_delay(&feeds, &database, failures);
         database.save_progress(Progress {
           markers: state.clone(),
           consecutive_failures: failures,
@@ -205,10 +206,10 @@ pub fn spawn_geoip(databases: &GeoDatabases) -> Result<crate::Refreshers> {
   Ok(refreshers)
 }
 
-fn retry_delay(database: &GeoDatabase, failures: u32) -> Duration {
+fn retry_delay(feeds: &FeedDefinition, database: &GeoDatabase, failures: u32) -> Duration {
   // MaxMind limits downloads per day, so a download source backs off from the
   // slow retry interval even before its first success.
   let loaded = database.status().loaded || matches!(database.source(), GeoSource::MaxMind(_));
-  let refresh = database.refresh().max(FIRST_RETRY);
-  next_delay(failures, loaded, refresh, fastrand::f64())
+  let refresh = database.refresh().max(feeds.retry);
+  next_delay(feeds, failures, loaded, refresh, fastrand::f64())
 }
