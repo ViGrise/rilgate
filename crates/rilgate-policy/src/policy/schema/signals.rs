@@ -167,8 +167,8 @@ pub struct HoneypotDefinition {
 impl Default for HoneypotDefinition {
   fn default() -> Self {
     Self {
-      ttl: std::time::Duration::from_secs(24 * 3600),
-      max_entries: 65_536,
+      ttl: crate::defaults::DEFAULT_HONEYPOT_TTL,
+      max_entries: crate::defaults::DEFAULT_HONEYPOT_MAX_ENTRIES,
     }
   }
 }
@@ -210,7 +210,7 @@ pub struct CounterDefinition {
 }
 
 fn counter_capacity() -> usize {
-  65_536
+  crate::defaults::DEFAULT_COUNTER_MAX_ENTRIES
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -243,8 +243,8 @@ pub struct CounterIp {
 impl Default for CounterIp {
   fn default() -> Self {
     Self {
-      ipv4_prefix: 32,
-      ipv6_prefix: 64,
+      ipv4_prefix: crate::defaults::DEFAULT_COUNTER_IPV4_PREFIX,
+      ipv6_prefix: crate::defaults::DEFAULT_COUNTER_IPV6_PREFIX,
     }
   }
 }
@@ -268,10 +268,10 @@ pub struct DnsDefinition {
 impl Default for DnsDefinition {
   fn default() -> Self {
     Self {
-      timeout: std::time::Duration::from_secs(1),
-      cache_ttl: std::time::Duration::from_secs(3600),
-      negative_ttl: std::time::Duration::from_secs(600),
-      max_entries: 65_536,
+      timeout: crate::defaults::DEFAULT_DNS_TIMEOUT,
+      cache_ttl: crate::defaults::DEFAULT_DNS_CACHE_TTL,
+      negative_ttl: crate::defaults::DEFAULT_DNS_NEGATIVE_TTL,
+      max_entries: crate::defaults::DEFAULT_DNS_MAX_ENTRIES,
     }
   }
 }

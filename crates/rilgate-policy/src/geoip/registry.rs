@@ -1,7 +1,8 @@
+use crate::defaults::{DEFAULT_GEOIP_MAX_STALE, DEFAULT_GEOIP_REFRESH};
 use crate::feed_sets::describe;
 use crate::geoip::{
-  DEFAULT_MAX_STALE, DEFAULT_REFRESH, GeoDatabase, GeoKind, GeoSource, MAX_MAX_STALE, MAX_REFRESH,
-  MIN_FILE_REFRESH, MIN_MAXMIND_REFRESH,
+  GeoDatabase, GeoKind, GeoSource, MAX_MAX_STALE, MAX_REFRESH, MIN_FILE_REFRESH,
+  MIN_MAXMIND_REFRESH,
 };
 use crate::policy::schema::{GeoDatabaseDefinition, GeoIpDefinition, MaxMindSource};
 use anyhow::{Result, ensure};
@@ -92,14 +93,14 @@ fn compile_database(kind: GeoKind, definition: &GeoDatabaseDefinition) -> Result
     }
     _ => unreachable!("one source is present"),
   };
-  let refresh = definition.refresh.unwrap_or(DEFAULT_REFRESH);
+  let refresh = definition.refresh.unwrap_or(DEFAULT_GEOIP_REFRESH);
   ensure!(
     (minimum..=MAX_REFRESH).contains(&refresh),
     "{path}.refresh: expected {} to {}",
     describe(minimum),
     describe(MAX_REFRESH)
   );
-  let max_stale = definition.max_stale.unwrap_or(DEFAULT_MAX_STALE);
+  let max_stale = definition.max_stale.unwrap_or(DEFAULT_GEOIP_MAX_STALE);
   ensure!(
     (refresh..=MAX_MAX_STALE).contains(&max_stale),
     "{path}.max_stale: expected refresh to {}",

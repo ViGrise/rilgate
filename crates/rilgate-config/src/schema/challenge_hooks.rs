@@ -1,11 +1,12 @@
 use super::value::Time;
+use crate::defaults;
 pub use rilgate_challenge_hooks::definition::{
   Encoding, FallbackGrant, Returns, UnavailableAction, VerifyMethod,
 };
 use rilgate_protocol::PowAlgorithm;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeMap, time::Duration};
+use std::collections::BTreeMap;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ParamValue {
@@ -106,8 +107,8 @@ pub struct Retry {
 impl Default for Retry {
   fn default() -> Self {
     Self {
-      attempts: 3,
-      backoff: Time(Duration::from_millis(200)),
+      attempts: defaults::DEFAULT_HOOK_ATTEMPTS,
+      backoff: Time(defaults::DEFAULT_HOOK_RETRY_BACKOFF),
       on_timeout: false,
     }
   }
@@ -137,8 +138,8 @@ impl Default for Unavailable {
       action: UnavailableAction::Deny,
       fallback: None,
       grant: FallbackGrant::WhileUnavailable,
-      after: 3,
-      recheck: Time::seconds(30),
+      after: defaults::DEFAULT_HOOK_FAILURES_UNTIL_UNAVAILABLE,
+      recheck: Time(defaults::DEFAULT_HOOK_RECHECK_INTERVAL),
     }
   }
 }

@@ -1,4 +1,5 @@
 use super::value::{Size, Time};
+use crate::defaults;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -27,20 +28,20 @@ pub struct Server {
 impl Default for Server {
   fn default() -> Self {
     Self {
-      listen: Listen::single(":8080"),
+      listen: Listen::single(defaults::DEFAULT_LISTEN),
       operations: Operations::default(),
       watch_config: false,
       upstream: Upstream::default(),
-      max_connections: 1024,
-      max_connections_per_client: 64,
-      header_timeout: Time::seconds(10),
-      idle_timeout: Time::seconds(60),
-      max_requests: 512,
-      h2_max_streams: 64,
+      max_connections: defaults::DEFAULT_MAX_CONNECTIONS,
+      max_connections_per_client: defaults::DEFAULT_MAX_CONNECTIONS_PER_CLIENT,
+      header_timeout: Time(defaults::DEFAULT_HEADER_TIMEOUT),
+      idle_timeout: Time(defaults::DEFAULT_IDLE_TIMEOUT),
+      max_requests: defaults::DEFAULT_MAX_REQUESTS,
+      h2_max_streams: defaults::DEFAULT_H2_MAX_STREAMS,
       trusted_proxies: vec![],
       client_ip_header: None,
       decision_log: Default::default(),
-      request_timeout: Time::seconds(30),
+      request_timeout: Time(defaults::DEFAULT_REQUEST_TIMEOUT),
     }
   }
 }
@@ -58,9 +59,9 @@ impl Default for Operations {
     Self {
       reload: false,
       listen: Listen::default(),
-      base_path: "/api".into(),
+      base_path: defaults::DEFAULT_OPERATIONS_BASE_PATH.into(),
       metrics: false,
-      readiness_timeout: Time::seconds(2),
+      readiness_timeout: Time(defaults::DEFAULT_READINESS_TIMEOUT),
     }
   }
 }
@@ -79,8 +80,8 @@ impl Default for Upstream {
     Self {
       url: String::new(),
       preserve_host: true,
-      max_body_size: Size(16 * 1024 * 1024),
-      client_ip_headers: ["x-forwarded-for", "x-real-ip", "forwarded"]
+      max_body_size: Size(defaults::DEFAULT_UPSTREAM_MAX_BODY_BYTES),
+      client_ip_headers: defaults::DEFAULT_UPSTREAM_CLIENT_IP_HEADERS
         .map(String::from)
         .into(),
       strip_headers: vec![],
@@ -97,8 +98,8 @@ pub struct Timeout {
 impl Default for Timeout {
   fn default() -> Self {
     Self {
-      connect: Time::seconds(5),
-      read: Time::seconds(30),
+      connect: Time(defaults::DEFAULT_UPSTREAM_CONNECT_TIMEOUT),
+      read: Time(defaults::DEFAULT_UPSTREAM_READ_TIMEOUT),
     }
   }
 }

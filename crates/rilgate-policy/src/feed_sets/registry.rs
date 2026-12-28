@@ -1,4 +1,5 @@
 use super::*;
+use crate::defaults::{DEFAULT_FEED_MAX_STALE, DEFAULT_FEED_REFRESH};
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -87,14 +88,14 @@ impl<I: FeedIndex> FeedSets<I> {
         let format_path = format!("{path}.format");
         format.validate(&format_path)?;
         D::check_format(format, &format_path)?;
-        let refresh = definition.refresh().unwrap_or(DEFAULT_REFRESH);
+        let refresh = definition.refresh().unwrap_or(DEFAULT_FEED_REFRESH);
         ensure!(
           (MIN_REFRESH..=MAX_REFRESH).contains(&refresh),
           "{path}.refresh: expected {} to {}",
           describe(MIN_REFRESH),
           describe(MAX_REFRESH)
         );
-        let max_stale = definition.max_stale().unwrap_or(DEFAULT_MAX_STALE);
+        let max_stale = definition.max_stale().unwrap_or(DEFAULT_FEED_MAX_STALE);
         ensure!(
           max_stale >= refresh && max_stale <= MAX_MAX_STALE,
           "{path}.max_stale: expected refresh to 30d"

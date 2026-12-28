@@ -259,7 +259,7 @@ impl PolicyEngine {
           challenge
             .steps
             .as_ref()
-            .is_none_or(|steps| (1..=4).contains(&steps.len())),
+            .is_none_or(|steps| (1..=rilgate_protocol::MAX_CHALLENGE_STEPS).contains(&steps.len())),
           "{path}.challenge.steps: expected 1 to 4 steps"
         );
       }

@@ -44,7 +44,7 @@ impl ChallengeService {
     step: usize,
   ) -> Result<IssuedToken<Presentation>> {
     ensure!(
-      (1..=4).contains(&steps.len()) && step < steps.len(),
+      (1..=rilgate_protocol::MAX_CHALLENGE_STEPS).contains(&steps.len()) && step < steps.len(),
       "Presentation steps are invalid"
     );
     for step in &steps {
@@ -169,7 +169,8 @@ impl ChallengeService {
       "Presentation host does not match request host"
     );
     ensure!(
-      (1..=4).contains(&claims.steps.len()) && claims.step < claims.steps.len(),
+      (1..=rilgate_protocol::MAX_CHALLENGE_STEPS).contains(&claims.steps.len())
+        && claims.step < claims.steps.len(),
       "Presentation steps are invalid"
     );
     for step in &claims.steps {

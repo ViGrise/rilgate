@@ -215,7 +215,7 @@ fn presentation_token(uri: &Uri) -> Option<String> {
         .find(|(key, _)| key == "presentation_token")
         .map(|(_, value)| value.into_owned())
     })
-    .filter(|token| token.len() <= 16384)
+    .filter(|token| token.len() <= rilgate_crypto::token::MAX_TOKEN_BYTES)
 }
 
 /// Adds the headers that keep a challenge page to frames of its own origin.

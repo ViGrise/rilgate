@@ -1,3 +1,4 @@
+use crate::defaults;
 use rilgate_web::config::{LogoConfig, ResponseConfig, TemplateConfig, WatchConfig};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -22,11 +23,11 @@ pub struct Site {
 impl Default for Site {
   fn default() -> Self {
     Self {
-      name: "Rilgate".into(),
-      url: "https://rilgate.com".into(),
-      brand_id: "rilgate".into(),
+      name: rilgate_web::defaults::DEFAULT_SITE_NAME.into(),
+      url: rilgate_web::defaults::DEFAULT_SITE_URL.into(),
+      brand_id: rilgate_web::defaults::DEFAULT_BRAND_ID.into(),
       base_path: None,
-      stylesheet: "css/rilgate.css".into(),
+      stylesheet: rilgate_web::defaults::DEFAULT_STYLESHEET.into(),
       logo: LogoConfig::default(),
       content_security_policy: Default::default(),
       resources: Resources::default(),
@@ -63,7 +64,7 @@ pub struct I18n {
 impl Default for I18n {
   fn default() -> Self {
     Self {
-      default: "en".into(),
+      default: rilgate_web::defaults::DEFAULT_LOCALE.into(),
       supported: vec![],
       strict: false,
       cookie: None,
@@ -92,15 +93,18 @@ impl Default for OpenGraph {
   fn default() -> Self {
     Self {
       enabled: false,
-      ttl: super::value::Time::seconds(86400),
-      negative_ttl: super::value::Time::seconds(300),
-      timeout: super::value::Time::seconds(2),
-      max_entries: 10000,
+      ttl: super::value::Time(defaults::DEFAULT_OPEN_GRAPH_TTL),
+      negative_ttl: super::value::Time(defaults::DEFAULT_OPEN_GRAPH_NEGATIVE_TTL),
+      timeout: super::value::Time(defaults::DEFAULT_OPEN_GRAPH_TIMEOUT),
+      max_entries: defaults::DEFAULT_OPEN_GRAPH_MAX_ENTRIES,
       include_query: false,
       tags: OpenGraphTags::default(),
       when: None,
       request_headers: [
-        ("user-agent".into(), "Rilgate-OpenGraph/1.0".into()),
+        (
+          "user-agent".into(),
+          defaults::DEFAULT_OPEN_GRAPH_USER_AGENT.into(),
+        ),
         ("x-forwarded-host".into(), "{host}".into()),
         ("x-forwarded-proto".into(), "https".into()),
       ]
@@ -154,8 +158,10 @@ pub struct OpenGraphTags {
 impl Default for OpenGraphTags {
   fn default() -> Self {
     Self {
-      prefixes: ["og:", "twitter:", "fediverse:"].map(str::to_owned).into(),
-      names: ["description", "keywords", "author"]
+      prefixes: defaults::DEFAULT_OPEN_GRAPH_TAG_PREFIXES
+        .map(str::to_owned)
+        .into(),
+      names: defaults::DEFAULT_OPEN_GRAPH_TAG_NAMES
         .map(str::to_owned)
         .into(),
     }

@@ -1,6 +1,9 @@
 use crate::{PowAlgorithm, PowVerification};
 use serde::{Deserialize, Serialize};
 
+/// The most steps that one challenge can have.
+pub const MAX_CHALLENGE_STEPS: usize = 4;
+
 /// The `fallback_for` value of a step that replaces RandomX while every Stratum pool is
 /// unavailable. Hook names cannot contain `:`, so it never names a hook.
 pub const RANDOMX_FALLBACK: &str = "pow:randomx";

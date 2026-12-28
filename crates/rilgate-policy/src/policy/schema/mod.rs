@@ -92,7 +92,7 @@ impl Default for DebugHeader {
   fn default() -> Self {
     Self {
       enabled: false,
-      name: "x-pow-weight".into(),
+      name: crate::defaults::DEFAULT_DEBUG_HEADER.into(),
     }
   }
 }

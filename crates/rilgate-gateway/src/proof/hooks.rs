@@ -23,9 +23,14 @@ use rilgate_challenge::{
 use rilgate_challenge_hooks::{
   Outcome, VerifyValues, definition::Presentation as HookPresentation,
 };
+use rilgate_crypto::token::MAX_TOKEN_BYTES;
 use rilgate_protocol::{ChallengeStep, PowStep};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::Ordering;
+
+/// The longest result that a page or a provider hands over for a challenge hook.
+const MAX_HOOK_RESULT_BYTES: usize = 8 * 1024;
+
 #[derive(Deserialize)]
 pub struct HookVerifyRequest {
   pub presentation_token: String,
@@ -51,10 +56,10 @@ pub async fn verify(
     .verify_presentation(&request.presentation_token, &request_host(headers, uri))
     .map_err(ApiError::proof)?;
   let name = hook_name(&presentation)?;
-  if !(1..=8192).contains(&request.result.len()) {
-    return Err(ApiError::InvalidRequest(
-      "result must contain 1 to 8192 bytes".into(),
-    ));
+  if !(1..=MAX_HOOK_RESULT_BYTES).contains(&request.result.len()) {
+    return Err(ApiError::InvalidRequest(format!(
+      "result must contain 1 to {MAX_HOOK_RESULT_BYTES} bytes"
+    )));
   }
   state
     .limiter
@@ -218,7 +223,7 @@ pub async fn callback(
     .iter()
     .find(|(key, _)| key == "state")
     .map(|(_, v)| v.as_ref())
-    .filter(|v| !v.is_empty() && v.len() <= 16384)
+    .filter(|v| !v.is_empty() && v.len() <= MAX_TOKEN_BYTES)
     .ok_or_else(|| ApiError::InvalidRequest("Missing or oversized state".into()))?;
   let p = state
     .pow
@@ -246,7 +251,7 @@ pub async fn callback(
     .iter()
     .find(|(key, _)| key == param)
     .map(|(_, v)| v.as_ref())
-    .filter(|v| (1..=8192).contains(&v.len()))
+    .filter(|v| (1..=MAX_HOOK_RESULT_BYTES).contains(&v.len()))
     .ok_or_else(|| ApiError::InvalidRequest("Missing hook result".into()))?;
   state
     .limiter
