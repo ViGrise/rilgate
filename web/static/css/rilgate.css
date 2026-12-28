@@ -3,9 +3,11 @@
 *{box-sizing:border-box}
 html{background:var(--bg)}
 body{min-height:100vh;min-height:100dvh;margin:0;padding:24px 20px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-main{flex:1;width:100%;max-width:400px;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 0;text-align:center}
+main{flex:1;width:100%;max-width:400px;min-height:0;display:flex;flex-direction:column;align-items:center;padding:clamp(28px,18vh,200px) 0 28px;text-align:center}
+.logo{display:block;margin:0 0 24px;line-height:0}
+.logo img{display:block;width:auto;height:auto;max-width:min(100%,220px);max-height:56px}
 h1{font-size:1.5rem;line-height:1.3;font-weight:650;margin:0 0 10px}
-p{margin:8px 0}#description{color:var(--muted)}
+p{margin:8px 0}#description{min-height:3.2em;color:var(--muted)}
 .bar{position:relative;width:50%;height:4px;margin:27px auto 18px;background:var(--line);border-radius:999px;overflow:hidden}
 .bar-shimmer{position:absolute;inset:0 auto 0 0;width:25%;height:100%;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--accent) 45%,var(--accent) 55%,transparent);will-change:transform;animation:loader-shimmer .75s ease-in-out infinite alternate}
 @keyframes loader-shimmer{from{transform:translateX(-100%)}to{transform:translateX(400%)}}
@@ -39,6 +41,7 @@ html:not(.pow-script) .load-error{display:block;visibility:hidden;animation:load
 html.pow-load-failed .load-error{display:block;visibility:visible;animation:none}
 .pow-load-failed .bar,.pow-load-failed #progress,.pow-load-failed #status,.pow-load-failed #stats,.pow-load-failed #job{display:none}
 .pow-hook .bar,.pow-hook #progress,.pow-hook #stats,.pow-hook #job,.pow-hook details{display:none}
+html:not(.pow-hook):not(.pow-load-failed) #stats[hidden]{display:block!important;visibility:hidden}
 .pow-hook #hook-container{margin:1rem 0;min-height:65px}
 @keyframes load-error-show{to{visibility:visible}}
 @media(prefers-reduced-motion:reduce){.bar-shimmer{animation:none;transform:translateX(150%)}.bar-complete,summary::before{transition:none!important}}

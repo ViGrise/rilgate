@@ -53,6 +53,7 @@ impl ContentSecurityPolicy {
     &self,
     hashes: &InlineHashes,
     stylesheet: &str,
+    logo: &crate::config::LogoConfig,
     hook: &BTreeMap<String, Vec<String>>,
   ) -> Option<String> {
     if !self.enabled {
@@ -62,16 +63,18 @@ impl ContentSecurityPolicy {
     script_sources.extend(hashes.scripts.iter().cloned());
     let mut style_sources = vec!["'self'".into()];
     style_sources.extend(hashes.styles.iter().cloned());
-    if let Ok(url) = url::Url::parse(stylesheet)
-      && matches!(url.scheme(), "http" | "https")
-    {
-      style_sources.push(url.origin().ascii_serialization());
-    }
+    style_sources.extend(external_origin(stylesheet));
+    let mut image_sources = vec!["'self'".into(), "data:".into()];
+    image_sources.extend(
+      logo
+        .images()
+        .filter_map(|(_, image)| external_origin(image)),
+    );
     let mut directives = vec![
       ("default-src", vec!["'none'".into()]),
       ("script-src", script_sources),
       ("style-src", style_sources),
-      ("img-src", vec!["'self'".into(), "data:".into()]),
+      ("img-src", image_sources),
       ("font-src", vec!["'self'".into()]),
       ("connect-src", vec!["'self'".into()]),
       ("worker-src", vec!["'self'".into()]),
@@ -99,6 +102,11 @@ impl ContentSecurityPolicy {
         .join("; "),
     )
   }
+}
+
+fn external_origin(asset: &str) -> Option<String> {
+  let url = url::Url::parse(asset).ok()?;
+  matches!(url.scheme(), "http" | "https").then(|| url.origin().ascii_serialization())
 }
 
 #[derive(Debug, Default, Clone)]
@@ -237,7 +245,9 @@ mod tests {
       ),
     ]
     .into();
-    let header = policy.header(&InlineHashes::default(), "", &hook).unwrap();
+    let header = policy
+      .header(&InlineHashes::default(), "", &Default::default(), &hook)
+      .unwrap();
     assert!(
       header
         .split("; ")
@@ -250,7 +260,12 @@ mod tests {
           && directive.contains("https://challenges.cloudflare.com"))
     );
     let header = policy
-      .header(&InlineHashes::default(), "", &BTreeMap::new())
+      .header(
+        &InlineHashes::default(),
+        "",
+        &Default::default(),
+        &BTreeMap::new(),
+      )
       .unwrap();
     assert!(!header.contains("frame-src"));
   }

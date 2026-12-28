@@ -12,10 +12,20 @@ pub struct PublicRilgateInfo {
   pub base_path: String,
   pub static_url: String,
   pub stylesheet_url: String,
+  /// Absent when no logo is configured.
+  pub logo_url: Option<String>,
+  pub logo_dark_url: Option<String>,
 }
 impl PublicRilgateInfo {
   pub fn new(config: &WebConfig, asset_revision: &str) -> Self {
     let static_url = format!("{}/static/v-{asset_revision}", config.base_path);
+    let asset_url = |path: &str| {
+      if url::Url::parse(path).is_ok() {
+        path.to_owned()
+      } else {
+        format!("{static_url}/{path}")
+      }
+    };
     Self {
       name: config.name.clone(),
       brand_id: config.brand_id.clone(),
@@ -23,11 +33,9 @@ impl PublicRilgateInfo {
       website_url: config.website_url.clone(),
       docs_url: config.website_url.clone(),
       base_path: config.base_path.clone(),
-      stylesheet_url: if url::Url::parse(&config.stylesheet_path).is_ok() {
-        config.stylesheet_path.clone()
-      } else {
-        format!("{static_url}/{}", config.stylesheet_path)
-      },
+      stylesheet_url: asset_url(&config.stylesheet_path),
+      logo_url: config.logo.image.as_deref().map(asset_url),
+      logo_dark_url: config.logo.dark_image.as_deref().map(asset_url),
       static_url,
     }
   }

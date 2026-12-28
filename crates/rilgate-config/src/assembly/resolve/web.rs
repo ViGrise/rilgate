@@ -16,6 +16,7 @@ impl Document {
         .clone()
         .unwrap_or_else(|| format!("/.well-known/{}", site.brand_id)),
       stylesheet_path: site.stylesheet.clone(),
+      logo: site.logo.clone(),
       content_security_policy: site.content_security_policy.clone(),
       root: site.resources.directory.clone(),
       seed: rilgate_web::config::SeedConfig {

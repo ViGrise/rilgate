@@ -1,4 +1,4 @@
-use rilgate_web::config::{ResponseConfig, TemplateConfig, WatchConfig};
+use rilgate_web::config::{LogoConfig, ResponseConfig, TemplateConfig, WatchConfig};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -11,6 +11,7 @@ pub struct Site {
   #[serde(skip_serializing_if = "Option::is_none")]
   pub base_path: Option<String>,
   pub stylesheet: String,
+  pub logo: LogoConfig,
   pub content_security_policy: rilgate_web::csp::ContentSecurityPolicy,
   pub resources: Resources,
   pub templates: TemplateConfig,
@@ -26,6 +27,7 @@ impl Default for Site {
       brand_id: "rilgate".into(),
       base_path: None,
       stylesheet: "css/rilgate.css".into(),
+      logo: LogoConfig::default(),
       content_security_policy: Default::default(),
       resources: Resources::default(),
       templates: TemplateConfig::default(),

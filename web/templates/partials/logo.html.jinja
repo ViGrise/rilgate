@@ -1,0 +1,6 @@
+{% if rilgate.logo_url %}
+<picture class="logo">
+  {% if rilgate.logo_dark_url %}<source srcset="{{ rilgate.logo_dark_url }}" media="(prefers-color-scheme: dark)">{% endif %}
+  <img src="{{ rilgate.logo_url }}" alt="{{ rilgate.name }}">
+</picture>
+{% endif %}

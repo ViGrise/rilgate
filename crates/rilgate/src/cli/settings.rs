@@ -84,6 +84,8 @@ pub(crate) const SPECS: &[Spec] = &[
   spec!(SITE, Text, "site.base_path", "site-base-path", "RILGATE_SITE_BASE_PATH", None, "Path prefix of the internal namespace"),
   spec!(SITE, Switch, "site.content_security_policy.enabled", "site-content-security-policy-enabled", "RILGATE_SITE_CONTENT_SECURITY_POLICY_ENABLED", None, "Send the generated page Content Security Policy"),
   spec!(SITE, Text, "site.stylesheet", "site-stylesheet", "RILGATE_SITE_STYLESHEET", None, "Stylesheet path under static resources or absolute HTTP/HTTPS URL"),
+  spec!(SITE, Text, "site.logo.image", "site-logo-image", "RILGATE_SITE_LOGO_IMAGE", None, "Logo above the page heading: a path under static resources or an absolute HTTP/HTTPS URL"),
+  spec!(SITE, Text, "site.logo.dark_image", "site-logo-dark-image", "RILGATE_SITE_LOGO_DARK_IMAGE", None, "Logo for a dark color scheme; same syntax as site.logo.image"),
   spec!(SITE, Text, "site.resources.directory", "site-resources-directory", "RILGATE_SITE_RESOURCES_DIRECTORY", None, "Directory with template, translation and static overrides"),
   spec!(SITE, Text, "site.resources.seed", "site-resources-seed", "RILGATE_SITE_RESOURCES_SEED", None, "Seed the resources directory: never or if_empty"),
   spec!(SITE, Switch, "site.resources.watch.enabled", "site-resources-watch-enabled", "RILGATE_SITE_RESOURCES_WATCH_ENABLED", None, "Reload resources when the directory changes"),
@@ -433,7 +435,7 @@ pub(crate) fn default_text(root: &serde_yaml_ng::Value, path: &str) -> Option<St
 
 /// A document that sets each optional section and each optional scalar.
 #[cfg(test)]
-const EVERY_SECTION: &str = "site:\n  base_path: /.well-known/rilgate\n  i18n:\n    cookie: rilgate_lang\nserver:\n  client_ip_header: cf-connecting-ip\nsecurity:\n  secret: placeholder\n  keys:\n    challenge: challenge-key-with-at-least-32-bytes\n    auth: auth-key-with-at-least-32-bytes-long\n    challenge_rotation: {active_id: a}\n    auth_rotation: {active_id: a}\n  auth:\n    cookie: rilgate_auth\n    bind:\n      client_ip: {}\n      user_agent: family\npow:\n  algorithms:\n    randomx:\n      serve: {}\n      fallback:\n        algorithm: fast\n        difficulty: 4\n  stratum_pool: {}\nsignals:\n  dns: {}\n  honeypot: {}\n  geoip:\n    country: &database\n      path: /data/database.mmdb\n      maxmind: {edition: GeoLite2-ASN, account_id: 1, license_key: placeholder}\n      refresh: 1d\n      max_stale: 7d\n    asn: *database\npolicy:\n  default_action: allow\n  rules: []\n  score: {}\n";
+const EVERY_SECTION: &str = "site:\n  base_path: /.well-known/rilgate\n  logo:\n    image: img/logo.svg\n    dark_image: img/logo-dark.svg\n  i18n:\n    cookie: rilgate_lang\nserver:\n  client_ip_header: cf-connecting-ip\nsecurity:\n  secret: placeholder\n  keys:\n    challenge: challenge-key-with-at-least-32-bytes\n    auth: auth-key-with-at-least-32-bytes-long\n    challenge_rotation: {active_id: a}\n    auth_rotation: {active_id: a}\n  auth:\n    cookie: rilgate_auth\n    bind:\n      client_ip: {}\n      user_agent: family\npow:\n  algorithms:\n    randomx:\n      serve: {}\n      fallback:\n        algorithm: fast\n        difficulty: 4\n  stratum_pool: {}\nsignals:\n  dns: {}\n  honeypot: {}\n  geoip:\n    country: &database\n      path: /data/database.mmdb\n      maxmind: {edition: GeoLite2-ASN, account_id: 1, license_key: placeholder}\n      refresh: 1d\n      max_stale: 7d\n    asn: *database\npolicy:\n  default_action: allow\n  rules: []\n  score: {}\n";
 
 /// Settings that hold a map or a list of maps, which have no flag.
 #[cfg(test)]

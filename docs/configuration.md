@@ -442,6 +442,7 @@ or overflow.
 | `server.decision_log` | `off`, log no policy decisions |
 | `server.request_timeout` | `30s` |
 | `site.name`, `.url`, `.brand_id`, `.base_path`, `.stylesheet` | `Rilgate`, `https://rilgate.com`, `rilgate`, `/.well-known/<brand_id>`, `css/rilgate.css` |
+| `site.logo.image`, `.dark_image` | none |
 | `site.resources.directory`, `.seed` | none, `if_empty` |
 | `site.resources.watch.enabled`, `.debounce` | `false`, `300ms` |
 | `site.templates.cache`, `.strict`, `.recursion_limit`, `.fuel` | `true`, `true`, `64`, `50000` |
@@ -569,6 +570,28 @@ storage keys and DOM attributes. When unset, `site.base_path` resolves to
 `site.i18n.cookie` to `<brand_id>_lang`. Explicit values for these three settings
 take precedence. `site.stylesheet` defaults to `css/rilgate.css`. Set it to rename
 the stylesheet.
+
+`site.logo` puts a logo above the heading of the challenge, refresh, denied and error
+pages. Without it, the pages show text only:
+
+```yaml
+site:
+  name: Example
+  logo:
+    image: img/logo.svg
+    dark_image: img/logo-dark.svg
+  resources:
+    directory: /etc/rilgate/web
+```
+
+- `image` is a path under `static/` of `site.resources.directory`, or an absolute HTTP or
+  HTTPS URL. The example reads `/etc/rilgate/web/static/img/logo.svg`.
+- `dark_image` is optional. It replaces the logo when the browser uses a dark color scheme.
+- The logo is at most 220 pixels wide and 56 pixels high. `site.name` is its text
+  alternative.
+- The Content Security Policy permits the origin of an external logo automatically. The
+  address must load without a challenge, or the page shows no logo.
+- If a file is missing, `rilgate` reports it and uses the embedded pages without the logo.
 
 ### API response presentation
 

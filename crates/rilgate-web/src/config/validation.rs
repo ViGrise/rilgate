@@ -8,6 +8,21 @@ pub fn valid_cookie_name(name: &str) -> bool {
       .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
 }
 
+/// Accepts a path under static resources or an absolute HTTP/HTTPS URL.
+fn validate_asset(setting: &str, value: &str) -> Result<()> {
+  let Ok(url) = url::Url::parse(value) else {
+    return crate::resources::loader::logical_path(value).with_context(|| setting.to_owned());
+  };
+  ensure!(
+    matches!(url.scheme(), "http" | "https")
+      && url.host_str().is_some()
+      && url.username().is_empty()
+      && url.password().is_none(),
+    "{setting}: expected an HTTP or HTTPS URL without credentials"
+  );
+  Ok(())
+}
+
 impl WebConfig {
   pub fn validate(&self) -> Result<()> {
     self.responses.validate()?;
@@ -47,17 +62,18 @@ impl WebConfig {
             || matches!(c, '"' | '\'' | '<' | '>' | '\\' | '?' | '#' | '{' | '}')),
       "site.base_path must be a safe non-root URL path without a trailing slash"
     );
-    if let Ok(url) = url::Url::parse(&self.stylesheet_path) {
+    validate_asset("site.stylesheet", &self.stylesheet_path)?;
+    for (setting, image) in self.logo.images() {
+      validate_asset(setting, image)?;
       ensure!(
-        matches!(url.scheme(), "http" | "https")
-          && url.host_str().is_some()
-          && url.username().is_empty()
-          && url.password().is_none(),
-        "site.stylesheet: expected an HTTP or HTTPS URL without credentials"
+        !image.contains(|c: char| c.is_whitespace() || c.is_control() || c == ','),
+        "{setting}: expected a path or URL without whitespace or commas"
       );
-    } else {
-      crate::resources::loader::logical_path(&self.stylesheet_path).context("site.stylesheet")?;
     }
+    ensure!(
+      self.logo.image.is_some() || self.logo.dark_image.is_none(),
+      "site.logo.dark_image: site.logo.image is required"
+    );
     ensure!(
       self.root.as_ref().is_none_or(|p| !p.as_os_str().is_empty()),
       "site.resources.directory cannot be empty"

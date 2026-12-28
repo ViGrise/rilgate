@@ -16,6 +16,7 @@ pub struct WebConfig {
   pub website_url: String,
   pub base_path: String,
   pub stylesheet_path: String,
+  pub logo: LogoConfig,
   pub root: Option<PathBuf>,
   pub seed: SeedConfig,
   pub watch: WatchConfig,
@@ -34,6 +35,7 @@ impl Default for WebConfig {
       website_url: "https://rilgate.com".into(),
       base_path: "/.well-known/rilgate".into(),
       stylesheet_path: "css/rilgate.css".into(),
+      logo: LogoConfig::default(),
       root: None,
       seed: SeedConfig::default(),
       watch: WatchConfig::default(),
@@ -41,6 +43,40 @@ impl Default for WebConfig {
       responses: ResponseConfig::default(),
       i18n: I18nConfig::default(),
     }
+  }
+}
+
+/// The logo above the heading of every page. Each value is a path under static resources or an
+/// absolute HTTP/HTTPS URL.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LogoConfig {
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub image: Option<String>,
+  /// Replaces `image` when the browser asks for a dark color scheme.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub dark_image: Option<String>,
+}
+impl LogoConfig {
+  /// The logo of the embedded pages, which have no files of the operator. Without the main
+  /// image there is no logo.
+  pub(crate) fn without_files(&self) -> Self {
+    let external =
+      |image: &Option<String>| image.clone().filter(|image| url::Url::parse(image).is_ok());
+    let image = external(&self.image);
+    Self {
+      dark_image: image.as_ref().and_then(|_| external(&self.dark_image)),
+      image,
+    }
+  }
+
+  pub(crate) fn images(&self) -> impl Iterator<Item = (&'static str, &str)> {
+    [
+      ("site.logo.image", &self.image),
+      ("site.logo.dark_image", &self.dark_image),
+    ]
+    .into_iter()
+    .filter_map(|(setting, image)| Some((setting, image.as_deref()?)))
   }
 }
 

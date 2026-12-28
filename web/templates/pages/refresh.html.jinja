@@ -4,6 +4,7 @@
 {% endblock %}
 {% block content %}
 <main>
+  {% include "partials/logo.html.jinja" %}
   <h1 id="title">{{ t("refresh.title") }}</h1>
   <p id="description">{{ t("refresh.description") }}</p>
   <div id="bar" class="bar" aria-hidden="true"><span id="bar-shimmer" class="bar-shimmer"></span><span id="bar-complete" class="bar-complete"></span></div>
