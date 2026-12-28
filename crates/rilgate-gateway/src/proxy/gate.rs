@@ -1,6 +1,6 @@
 use crate::transport::response::{Response, response};
 use crate::{
-  auth::cookies::cookie_value,
+  auth::cookies::auth_token,
   runtime::state::AppState,
   transport::{context::request_host, errors::ApiError, headers::NO_STORE, path::policy_path},
   web::pages::{render_challenge_page, render_page, render_refresh_page},
@@ -465,7 +465,7 @@ pub(crate) fn cookie_grants(
   binding: &BindingInput<'_>,
   path: &str,
 ) -> Vec<rilgate_protocol::Grant> {
-  cookie_value(headers, &state.cfg.pow.auth_cookie_name)
+  auth_token(&state.pow, &state.cfg, headers, host, binding)
     .and_then(
       |token| match state.pow.verify_auth_token(token, host, binding) {
         Ok(access) => Some(access.grants),

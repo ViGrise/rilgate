@@ -1,7 +1,7 @@
 use super::rate_limit::RateLimitConfig;
 
 mod validation;
-use rilgate_challenge::authorization::binding::AuthBinding;
+use rilgate_challenge::authorization::{binding::AuthBinding, domains::AuthDomains};
 use rilgate_crypto::Secret;
 use rilgate_policy::policy::schema::PolicyDocument;
 use rilgate_pool::StratumPoolConfig;
@@ -42,6 +42,7 @@ pub struct PowConfig {
   pub receipt_ttl_seconds: u64,
   pub auth_ttl_seconds: u64,
   pub auth_binding: AuthBinding,
+  pub auth_domains: AuthDomains,
   pub auth_cookie_name: String,
   pub nonce_offset: usize,
   pub verifier_queue_capacity: usize,
@@ -68,6 +69,7 @@ impl PowConfig {
       receipt_ttl_seconds: self.receipt_ttl_seconds,
       auth_ttl_seconds: self.auth_ttl_seconds,
       auth_binding: self.auth_binding.clone(),
+      auth_domains: self.auth_domains.clone(),
       policy: self.policy.clone(),
     }
   }

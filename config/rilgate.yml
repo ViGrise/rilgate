@@ -279,7 +279,7 @@ server:
   # all tokens signed by them have expired, allowing for rollout time and skew.
 
   # auth:
-    # Cookie name, using valid HTTP token characters. Cookies are host-scoped,
+    # Cookie name, using valid HTTP token characters. Cookies are
     # HttpOnly and SameSite=Lax, with Secure enabled in production.
     # Default: <brand_id>_auth.
     #
@@ -290,6 +290,15 @@ server:
     # A valid cookie still cannot bypass a deny rule or a stronger challenge.
     #
     # ttl: 6h
+
+    # Domains whose hosts share one cookie, so that a visitor solves one challenge
+    # for all of them. Each entry covers the domain and every host below it that
+    # this gateway serves. A host outside of them has a cookie of its own.
+    # The browser sends the cookie to every host of the domain, so name only domains
+    # whose hosts you all control, never a public suffix such as co.uk.
+    # Example: [example.com]
+    #
+    # domains: []
 
     # Binds the cookie to the client that solved the challenge. Without binding, a
     # cookie is a portable bearer credential that works from any machine until it

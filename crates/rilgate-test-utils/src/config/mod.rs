@@ -66,6 +66,7 @@ pub fn config() -> Config {
       receipt_ttl_seconds: 30,
       auth_ttl_seconds: 300,
       auth_binding: Default::default(),
+      auth_domains: Default::default(),
       auth_cookie_name: "rilgate_auth".into(),
       nonce_offset: 39,
       verifier_queue_capacity: 8,

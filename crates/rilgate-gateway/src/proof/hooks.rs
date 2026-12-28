@@ -3,7 +3,7 @@ use super::{
   handlers::{next_presentation, next_step},
 };
 use crate::{
-  auth::cookies::{cookie_value, issued_cookie_header},
+  auth::cookies::{auth_token, issued_cookie_header},
   runtime::state::AppState,
   transport::{
     context::request_host,
@@ -83,8 +83,13 @@ pub async fn verify(
       );
       out.headers_mut().insert(
         SET_COOKIE,
-        issued_cookie_header(&state.cfg, &issued.token, issued.expires_at)
-          .map_err(ApiError::Internal)?,
+        issued_cookie_header(
+          &state.cfg,
+          &issued.token,
+          &request_host(headers, uri),
+          issued.expires_at,
+        )
+        .map_err(ApiError::Internal)?,
       );
       out.headers_mut().insert(CACHE_CONTROL, NO_STORE);
       Ok(out)
@@ -147,16 +152,18 @@ fn grant(
     .duration_since(std::time::UNIX_EPOCH)
     .map_err(|e| ApiError::Internal(e.into()))?
     .as_secs() as i64;
+  let host = request_host(headers, uri);
+  let previous = auth_token(&state.pow, &state.cfg, headers, &host, binding);
   let issued = state
     .pow
     .issue_access(
-      request_host(headers, uri),
+      host,
       NewGrant::Hook {
         name: name.into(),
         issued_at: now,
       },
       binding,
-      cookie_value(headers, &state.cfg.pow.auth_cookie_name),
+      previous,
     )
     .map_err(ApiError::proof)?;
   state.metrics.challenge_steps_completed[presentation.step][1].fetch_add(1, Ordering::Relaxed);
@@ -273,8 +280,13 @@ pub async fn callback(
         let issued = grant(state, headers, uri, binding, &p, name)?;
         out.headers_mut().insert(
           SET_COOKIE,
-          issued_cookie_header(&state.cfg, &issued.token, issued.expires_at)
-            .map_err(ApiError::Internal)?,
+          issued_cookie_header(
+            &state.cfg,
+            &issued.token,
+            &request_host(headers, uri),
+            issued.expires_at,
+          )
+          .map_err(ApiError::Internal)?,
         );
       }
       out
