@@ -1,4 +1,5 @@
 pub mod assembly;
+pub mod defaults;
 pub mod loader;
 pub mod runtime;
 pub use assembly::{

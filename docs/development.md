@@ -106,6 +106,15 @@ live in `tests/container/`. Dependency audit policy lives in `.config/deny.toml`
 and monitoring configuration live under `deploy/`, with the operator guide in
 `docs/production.md`.
 
+### Constants
+
+- `DEFAULT_*` is the value of a setting that the operator leaves out. Each crate that defines
+  settings keeps these constants in its `src/defaults.rs`. A new default has a setting that can
+  change it.
+- `MAX_*` and `MIN_*` are fixed limits. They protect a parser, bound memory or define the range
+  of a setting. A limit stands beside the code that it protects and has no setting.
+- Use one constant for a limit that several places check.
+
 ## Documentation
 
 - Fold each change into the section that owns the topic. Do not append a paragraph,

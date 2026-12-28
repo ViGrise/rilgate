@@ -1,4 +1,5 @@
 use super::value::{IdleTimeout, Time};
+use crate::defaults;
 use rilgate_crypto::Secret;
 use rilgate_protocol::{PowAlgorithm, PowVerification};
 use serde::{Deserialize, Serialize};
@@ -32,8 +33,8 @@ pub struct Challenge {
 impl Default for Challenge {
   fn default() -> Self {
     Self {
-      ttl: Time::seconds(60),
-      receipt_ttl: Time::seconds(30),
+      ttl: Time(defaults::DEFAULT_CHALLENGE_TTL),
+      receipt_ttl: Time(defaults::DEFAULT_RECEIPT_TTL),
     }
   }
 }
@@ -49,7 +50,7 @@ impl Default for RateLimit {
   fn default() -> Self {
     Self {
       enabled: true,
-      max_clients: 4096,
+      max_clients: defaults::DEFAULT_RATE_LIMIT_MAX_CLIENTS,
       client: ClientQuota::default(),
       global: GlobalQuota::default(),
     }
@@ -65,9 +66,9 @@ pub struct ClientQuota {
 impl Default for ClientQuota {
   fn default() -> Self {
     Self {
-      burst: 10,
-      refill_per_second: 0.1,
-      ipv6_prefix: 64,
+      burst: defaults::DEFAULT_RATE_LIMIT_CLIENT_BURST,
+      refill_per_second: defaults::DEFAULT_RATE_LIMIT_CLIENT_REFILL_PER_SECOND,
+      ipv6_prefix: defaults::DEFAULT_RATE_LIMIT_CLIENT_IPV6_PREFIX,
     }
   }
 }
@@ -80,8 +81,8 @@ pub struct GlobalQuota {
 impl Default for GlobalQuota {
   fn default() -> Self {
     Self {
-      burst: 64,
-      refill_per_second: 16.0,
+      burst: defaults::DEFAULT_RATE_LIMIT_GLOBAL_BURST,
+      refill_per_second: defaults::DEFAULT_RATE_LIMIT_GLOBAL_REFILL_PER_SECOND,
     }
   }
 }
@@ -100,7 +101,9 @@ pub struct Refresh {
 }
 impl Default for Refresh {
   fn default() -> Self {
-    Self { max: 10 }
+    Self {
+      max: defaults::DEFAULT_REFRESH_MAX_SECONDS,
+    }
   }
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -120,9 +123,9 @@ impl Default for RandomX {
   fn default() -> Self {
     Self {
       fallback: None,
-      challenge_ttl: Time::seconds(3600),
-      nonce_offset: 39,
-      verifier_queue: 8,
+      challenge_ttl: Time(defaults::DEFAULT_RANDOMX_CHALLENGE_TTL),
+      nonce_offset: defaults::DEFAULT_RANDOMX_NONCE_OFFSET,
+      verifier_queue: defaults::DEFAULT_RANDOMX_VERIFIER_QUEUE,
       cache: Cache::default(),
       verify: Verify::default(),
       serve: None,
@@ -139,7 +142,7 @@ pub struct Cache {
 impl Default for Cache {
   fn default() -> Self {
     Self {
-      idle_timeout: IdleTimeout(std::time::Duration::from_secs(1800)),
+      idle_timeout: IdleTimeout(defaults::DEFAULT_RANDOMX_CACHE_IDLE_TIMEOUT),
     }
   }
 }
@@ -153,9 +156,9 @@ pub struct Difficulty {
 impl Default for Difficulty {
   fn default() -> Self {
     Self {
-      base: 1000,
-      score_step: 10,
-      max: 32_000,
+      base: defaults::DEFAULT_RANDOMX_BASE_DIFFICULTY,
+      score_step: defaults::DEFAULT_RANDOMX_SCORE_STEP,
+      max: defaults::DEFAULT_RANDOMX_MAX_DIFFICULTY,
     }
   }
 }
@@ -170,8 +173,8 @@ pub struct Browser {
 impl Default for Browser {
   fn default() -> Self {
     Self {
-      module: "/static/js/solvers/randomx/solver.js".into(),
-      max_workers: 8,
+      module: defaults::DEFAULT_RANDOMX_SOLVER_MODULE.into(),
+      max_workers: defaults::DEFAULT_RANDOMX_BROWSER_WORKERS,
       store_cache: true,
       job_details: true,
     }
@@ -193,14 +196,14 @@ impl Default for StratumPool {
     Self {
       proxies: Vec::new(),
       pools: vec![Pool {
-        name: "default".into(),
-        address: "127.0.0.1:3333".into(),
+        name: defaults::DEFAULT_POOL_NAME.into(),
+        address: defaults::DEFAULT_POOL_ADDRESS.into(),
         login: Login::default(),
         tls: Default::default(),
         proxies: None,
       }],
       failover: Failover::default(),
-      agent: concat!("rilgate/", env!("CARGO_PKG_VERSION")).into(),
+      agent: defaults::DEFAULT_POOL_AGENT.into(),
       timeout: PoolTimeout::default(),
       sessions: Sessions::default(),
       job_sessions: JobSessions::default(),
@@ -229,8 +232,8 @@ pub struct Login {
 impl Default for Login {
   fn default() -> Self {
     Self {
-      user: Secret("x+{difficulty}".into()),
-      password: Secret("x".into()),
+      user: Secret(defaults::DEFAULT_POOL_LOGIN_USER.into()),
+      password: Secret(defaults::DEFAULT_POOL_LOGIN_PASSWORD.into()),
     }
   }
 }
@@ -245,8 +248,8 @@ pub struct Failover {
 impl Default for Failover {
   fn default() -> Self {
     Self {
-      timeout: Time::seconds(15),
-      cooldown: Time::seconds(30),
+      timeout: Time(defaults::DEFAULT_POOL_FAILOVER_TIMEOUT),
+      cooldown: Time(defaults::DEFAULT_POOL_FAILOVER_COOLDOWN),
       probe_interval: None,
     }
   }
@@ -261,8 +264,8 @@ pub struct PoolTimeout {
 impl Default for PoolTimeout {
   fn default() -> Self {
     Self {
-      connect: Time::seconds(5),
-      submit: Time::seconds(20),
+      connect: Time(defaults::DEFAULT_POOL_CONNECT_TIMEOUT),
+      submit: Time(defaults::DEFAULT_POOL_SUBMIT_TIMEOUT),
     }
   }
 }
@@ -278,11 +281,11 @@ pub struct Sessions {
 impl Default for Sessions {
   fn default() -> Self {
     Self {
-      max: 64,
-      max_per_client: 4,
-      share_idle_timeout: Time::seconds(300),
-      max_rejected_shares: 4,
-      ttl: Time::seconds(900),
+      max: defaults::DEFAULT_POOL_MAX_SESSIONS,
+      max_per_client: defaults::DEFAULT_POOL_MAX_SESSIONS_PER_CLIENT,
+      share_idle_timeout: Time(defaults::DEFAULT_POOL_SHARE_IDLE_TIMEOUT),
+      max_rejected_shares: defaults::DEFAULT_POOL_MAX_REJECTED_SHARES,
+      ttl: Time(defaults::DEFAULT_POOL_SESSION_TTL),
     }
   }
 }
@@ -297,8 +300,8 @@ impl Default for JobSessions {
   fn default() -> Self {
     Self {
       mode: rilgate_pool::JobSessionMode::Pooled,
-      max: 16,
-      idle: Time::seconds(60),
+      max: defaults::DEFAULT_POOL_MAX_JOB_SESSIONS,
+      idle: Time(defaults::DEFAULT_POOL_JOB_SESSION_IDLE_TIMEOUT),
     }
   }
 }
@@ -337,7 +340,7 @@ impl Default for Remote {
       on_deadline_rejected: DeadlinePolicy::Fallback,
       endpoint: None,
       server_name: None,
-      timeout: Time::seconds(2),
+      timeout: Time(defaults::DEFAULT_REMOTE_VERIFIER_TIMEOUT),
       tls: RemoteTls::default(),
     }
   }
@@ -374,9 +377,9 @@ impl Default for Serve {
   fn default() -> Self {
     Self {
       listen: String::new(),
-      workers: 1,
-      queue: 64,
-      max_connections: 256,
+      workers: defaults::DEFAULT_VERIFIER_WORKERS,
+      queue: defaults::DEFAULT_VERIFIER_QUEUE,
+      max_connections: defaults::DEFAULT_VERIFIER_MAX_CONNECTIONS,
       tls: ServeTls::default(),
     }
   }
@@ -398,7 +401,7 @@ pub struct HashWx {
 impl Default for HashWx {
   fn default() -> Self {
     Self {
-      nonces_per_seed: 65536,
+      nonces_per_seed: defaults::DEFAULT_HASHWX_NONCES_PER_SEED,
       difficulty: HashWxDifficulty::default(),
     }
   }
@@ -414,9 +417,9 @@ pub struct HashWxDifficulty {
 impl Default for HashWxDifficulty {
   fn default() -> Self {
     Self {
-      base: 610000,
-      score_step: 10,
-      max: 2440000,
+      base: defaults::DEFAULT_HASHWX_BASE_DIFFICULTY,
+      score_step: defaults::DEFAULT_HASHWX_SCORE_STEP,
+      max: defaults::DEFAULT_HASHWX_MAX_DIFFICULTY,
     }
   }
 }

@@ -184,7 +184,7 @@ pub(crate) fn refresh_token(uri: &Uri) -> Option<String> {
   url::form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes())
     .find(|(key, _)| key == "presentation_token")
     .map(|(_, value)| value.into_owned())
-    .filter(|token| token.len() <= 16384)
+    .filter(|token| token.len() <= rilgate_crypto::token::MAX_TOKEN_BYTES)
 }
 
 /// Answers a rate-limited refresh URL with a refresh page that opens the same URL after

@@ -37,9 +37,9 @@ pub struct ClientIpBinding {
 impl Default for ClientIpBinding {
   fn default() -> Self {
     Self {
-      ipv4_prefix: 24,
-      ipv6_prefix: 64,
-      max_networks: 1,
+      ipv4_prefix: crate::defaults::DEFAULT_BINDING_IPV4_PREFIX,
+      ipv6_prefix: crate::defaults::DEFAULT_BINDING_IPV6_PREFIX,
+      max_networks: crate::defaults::DEFAULT_BINDING_MAX_NETWORKS,
     }
   }
 }

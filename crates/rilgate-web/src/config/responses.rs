@@ -17,8 +17,8 @@ impl Default for ResponseConfig {
     Self {
       format: ResponseFormat::default(),
       json_paths: Vec::new(),
-      challenge_status: StatusCode::OK,
-      deny_status: StatusCode::OK,
+      challenge_status: crate::defaults::DEFAULT_CHALLENGE_STATUS,
+      deny_status: crate::defaults::DEFAULT_DENY_STATUS,
     }
   }
 }

@@ -1,5 +1,6 @@
 mod responses;
 mod validation;
+use crate::defaults;
 pub use responses::{ResponseConfig, ResponseFormat};
 use serde::{Deserialize, Serialize};
 use std::{path::PathBuf, time::Duration};
@@ -30,11 +31,11 @@ impl Default for WebConfig {
     Self {
       content_security_policy: crate::csp::ContentSecurityPolicy::default(),
       development: false,
-      name: "Rilgate".into(),
-      brand_id: "rilgate".into(),
-      website_url: "https://rilgate.com".into(),
-      base_path: "/.well-known/rilgate".into(),
-      stylesheet_path: "css/rilgate.css".into(),
+      name: defaults::DEFAULT_SITE_NAME.into(),
+      brand_id: defaults::DEFAULT_BRAND_ID.into(),
+      website_url: defaults::DEFAULT_SITE_URL.into(),
+      base_path: format!("/.well-known/{}", defaults::DEFAULT_BRAND_ID),
+      stylesheet_path: defaults::DEFAULT_STYLESHEET.into(),
       logo: LogoConfig::default(),
       root: None,
       seed: SeedConfig::default(),
@@ -104,7 +105,7 @@ impl Default for WatchConfig {
   fn default() -> Self {
     Self {
       enabled: false,
-      debounce: Duration::from_millis(300),
+      debounce: defaults::DEFAULT_WATCH_DEBOUNCE,
     }
   }
 }
@@ -122,8 +123,8 @@ impl Default for TemplateConfig {
     Self {
       cache: true,
       strict: true,
-      recursion_limit: 64,
-      fuel: 50_000,
+      recursion_limit: defaults::DEFAULT_TEMPLATE_RECURSION_LIMIT,
+      fuel: defaults::DEFAULT_TEMPLATE_FUEL,
     }
   }
 }
@@ -143,10 +144,10 @@ pub struct I18nConfig {
 impl Default for I18nConfig {
   fn default() -> Self {
     Self {
-      default_locale: "en".into(),
+      default_locale: defaults::DEFAULT_LOCALE.into(),
       supported_locales: vec![],
       strict: false,
-      language_cookie_name: "rilgate_lang".into(),
+      language_cookie_name: format!("{}_lang", defaults::DEFAULT_BRAND_ID),
     }
   }
 }

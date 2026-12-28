@@ -8,6 +8,9 @@ use includes::MAX_DEPTH;
 use serde_yaml_ng::Value;
 use std::path::{Path, PathBuf};
 
+/// The longest value of one setting, before and after its variables are filled in.
+const MAX_VALUE_BYTES: usize = 64 * 1024;
+
 /// Configuration files tried in order, relative to the working directory, when
 /// neither `--config` nor `RILGATE_CONFIG` selects one.
 const DEFAULT_PATHS: &[&str] = &["rilgate.yml", "config/rilgate.yml"];
@@ -276,7 +279,7 @@ fn reject_renamed_environment(names: impl Iterator<Item = String>) -> Result<()>
 fn assign(root: &mut value::Expanded, setting: &Setting) -> Result<()> {
   use value::Expanded;
   let scalar = |text: &String| -> Result<Expanded> {
-    ensure!(text.len() <= 65_536, "value exceeds 64 KiB");
+    ensure!(text.len() <= MAX_VALUE_BYTES, "value exceeds 64 KiB");
     Ok(Expanded::Environment(text.clone()))
   };
   let replacement = match &setting.value {
@@ -368,7 +371,10 @@ fn expand(value: Value, path: &str, depth: usize) -> Result<value::Expanded> {
     ),
     Value::Tagged(_) => anyhow::bail!("{path}: YAML tags are unsupported"),
     Value::String(text) => {
-      ensure!(text.len() <= 65_536, "{path}: value exceeds 64 KiB");
+      ensure!(
+        text.len() <= MAX_VALUE_BYTES,
+        "{path}: value exceeds 64 KiB"
+      );
       Expanded::Scalar(Value::String(text))
     }
     scalar => Expanded::Scalar(scalar),
@@ -402,13 +408,16 @@ fn interpolate(text: &str, path: &str) -> Result<String> {
     );
     output.push_str(&value);
     ensure!(
-      output.len() <= 65_536,
+      output.len() <= MAX_VALUE_BYTES,
       "{path}: expanded value exceeds 64 KiB"
     );
     remaining = &remaining[end + 1..];
   }
   output.push_str(remaining);
-  ensure!(output.len() <= 65_536, "{path}: value exceeds 64 KiB");
+  ensure!(
+    output.len() <= MAX_VALUE_BYTES,
+    "{path}: value exceeds 64 KiB"
+  );
   Ok(output)
 }
 

@@ -1,4 +1,5 @@
 use super::value::Time;
+use crate::defaults;
 use rilgate_challenge::authorization::{binding::AuthBinding, domains::AuthDomains};
 use rilgate_crypto::{Secret, token::KeyRotation};
 use serde::{Deserialize, Serialize};
@@ -35,7 +36,7 @@ impl Default for Auth {
   fn default() -> Self {
     Self {
       cookie: None,
-      ttl: Time::seconds(21_600),
+      ttl: Time(defaults::DEFAULT_AUTH_TTL),
       domains: AuthDomains::default(),
       bind: AuthBinding::default(),
     }
