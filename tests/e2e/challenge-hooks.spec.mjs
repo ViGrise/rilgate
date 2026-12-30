@@ -1,13 +1,62 @@
 import { test, expect } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
-import { createServer } from "node:http";
+import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 
 const root = process.env.RILGATE_PROJECT_ROOT || resolve(import.meta.dirname, "../..");
-let origin, provider, gateway, directory, base;
+let origin, provider, gateway, directory, base, proxy, proxyServer;
+let verifications = [];
+
+// Stands in for the ViGrise captcha widget: the loader draws a frame of the widget domain,
+// and the frame posts the result back. A token carries the site key, the cData and the host of
+// the page, which the verification stand-in reads back.
+const captchaWidget = `const widgetOrigin = new URL(document.currentScript.src).origin;
+let renders = 0;
+window.vigriseCaptcha = {render(el, o) {
+  const frame = document.createElement("iframe");
+  frame.dataset.render = ++renders;
+  frame.src = widgetOrigin + "/v1/frame?sitekey=" + encodeURIComponent(o.sitekey);
+  window.addEventListener("message", (event) => {
+    if (event.origin === widgetOrigin && event.source === frame.contentWindow) {
+      o.callback(btoa(JSON.stringify(
+        {sitekey: o.sitekey, cdata: o.cData, hostname: location.hostname})));
+    }
+  });
+  el.appendChild(frame);
+}};`;
+
+const captchaFrame = `<!doctype html>
+<button id="captcha-check" onclick="parent.postMessage('solved', '*')">Verify</button>`;
+
+// Answers as the ViGrise captcha verification API does. The first request gets no answer, the
+// second names another host and the third another cData.
+function siteverify(fields) {
+  const attempt = verifications.push(fields);
+  if (attempt === 1) return;
+  const refused = (code) => ({ success: false, "error-codes": [code] });
+  if (!fields.secret) return refused("missing-input-secret");
+  if (fields.secret !== "sps_test") return refused("invalid-input-secret");
+  if (!fields.response) return refused("missing-input-response");
+  const token = JSON.parse(Buffer.from(fields.response, "base64").toString());
+  if (token.sitekey !== "spk_test") return refused("invalid-input-response");
+  return {
+    success: true,
+    challenge_ts: new Date().toISOString(),
+    hostname: attempt === 2 ? "other.test" : token.hostname,
+    action: "",
+    cdata: attempt === 3 ? "another-challenge" : token.cdata,
+    "error-codes": [],
+  };
+}
+
+async function readForm(req) {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  return Object.fromEntries(new URLSearchParams(body));
+}
 
 async function listen(server) {
   server.listen(0, "127.0.0.1");
@@ -16,7 +65,7 @@ async function listen(server) {
 }
 
 async function stop() {
-  for (const server of [origin, provider]) {
+  for (const server of [origin, provider, proxyServer]) {
     server?.closeAllConnections();
     server?.close();
   }
@@ -53,13 +102,21 @@ test.beforeAll(async () => {
           el.appendChild(button);
         }};
         window[${JSON.stringify(url.searchParams.get("onload"))}]();`);
-      } else if (req.method === "POST" && url.pathname === "/verify") {
-        let body = "";
-        for await (const chunk of req) body += chunk;
+      } else if (req.method === "GET" && url.pathname === "/v1/widget.js") {
+        res.writeHead(200, { "content-type": "text/javascript" });
+        res.end(captchaWidget);
+      } else if (req.method === "GET" && url.pathname === "/v1/frame") {
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end(captchaFrame);
+      } else if (req.method === "POST" && url.pathname === "/v1/captcha/siteverify") {
+        const answer = siteverify(await readForm(req));
+        if (!answer) return;
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(
-          JSON.stringify({ success: new URLSearchParams(body).get("response") === "pass-token" }),
-        );
+        res.end(JSON.stringify(answer));
+      } else if (req.method === "POST" && url.pathname === "/verify") {
+        const { response } = await readForm(req);
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ success: response === "pass-token" }));
       } else {
         res.writeHead(404);
         res.end();
@@ -72,6 +129,34 @@ test.beforeAll(async () => {
     const operationsPort = await listen(operationsReservation);
     await new Promise((resolve) => operationsReservation.close(resolve));
     await new Promise((resolve) => reservation.close(resolve));
+    // A page on a default port has a host without a port, which is what the verification API
+    // names. The proxy gives the gateway and the widget such hosts.
+    proxyServer = createServer((req, res) => {
+      const url = new URL(req.url);
+      const forwarded = request(
+        {
+          host: "127.0.0.1",
+          port: url.hostname === "widget.test" ? providerPort : port,
+          method: req.method,
+          path: url.pathname + url.search,
+          headers: req.headers,
+        },
+        (response) => {
+          res.writeHead(response.statusCode, response.headers);
+          response.pipe(res);
+        },
+      );
+      forwarded.on("error", () => res.destroy());
+      req.pipe(forwarded);
+    });
+    proxy = `http://127.0.0.1:${await listen(proxyServer)}`;
+    const preset = await readFile(join(root, "config/hooks/vigrise-captcha.yml"), "utf8");
+    await writeFile(
+      join(directory, "vigrise-captcha.yml"),
+      preset
+        .replaceAll("https://56584247.xyz", "http://widget.test")
+        .replaceAll("https://site-protection-api.vigrise.com", `http://127.0.0.1:${providerPort}`),
+    );
     const configPath = join(directory, "hooks.yml");
     await writeFile(
       configPath,
@@ -85,6 +170,10 @@ server:
 security:
   secret: browser-test-proof-key-with-at-least-32-bytes
 challenge_hooks:
+  captcha:
+    <<: !include vigrise-captcha.yml
+    params: {site_key: spk_test}
+    secrets: {secret_key: sps_test}
   fake:
     presentation:
       mode: embed
@@ -102,6 +191,11 @@ challenge_hooks:
       accept: [{field: /success, equals: true}]
 policy:
   rules:
+    - name: captcha
+      when: {path: {prefix: /captcha}}
+      action: challenge
+      challenge:
+        steps: [{hook: captcha}]
     - name: protected
       when: {path: {prefix: /}}
       action: challenge
@@ -151,4 +245,25 @@ test("Fast proof and embedded widget grant access to the origin", async ({ page 
   await expect(page.locator("#fake-check")).toBeVisible({ timeout: 45_000 });
   await page.locator("#fake-check").click();
   await expect(page.getByRole("heading", { name: "Protected origin" })).toBeVisible();
+});
+
+test("ViGrise captcha preset grants access for a result of this host and challenge", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ proxy: { server: proxy } });
+  const page = await context.newPage();
+  verifications = [];
+  await page.goto("http://shop.test/captcha");
+  for (const render of [1, 2, 3]) {
+    const frame = page.frameLocator(`iframe[data-render="${render}"]`);
+    await frame.locator("#captcha-check").click({ timeout: 20_000 });
+  }
+  await expect(page.getByRole("heading", { name: "Protected origin" })).toBeVisible();
+  await context.close();
+
+  const [unanswered, repeat, ...later] = verifications;
+  expect(later).toHaveLength(2);
+  expect(unanswered.idempotency_key).toBeTruthy();
+  expect(repeat).toEqual(unanswered);
+  expect(unanswered.remoteip).toBe("127.0.0.1");
 });

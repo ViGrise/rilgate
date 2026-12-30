@@ -1,0 +1,30 @@
+presentation:
+  mode: embed
+  widget:
+    script: https://56584247.xyz/v1/widget.js
+    call: vigriseCaptcha.render
+    args:
+      - $container
+      - sitekey: "{params.site_key}"
+        cData: "{challenge_id}"
+        callback: $result
+        error-callback: $error
+        expired-callback: $expired
+    returns: callback
+  csp:
+    script-src: [https://56584247.xyz]
+    frame-src: [https://56584247.xyz]
+verify:
+  request:
+    url: https://site-protection-api.vigrise.com/v1/captcha/siteverify
+    encoding: form
+    fields:
+      secret: "{secrets.secret_key}"
+      response: "{result}"
+      remoteip: "{client_ip}"
+      idempotency_key: "{verification_id}"
+  accept:
+    - {field: /success, equals: true}
+    - {field: /hostname, equals: "{host}"}
+    - {field: /cdata, equals: "{challenge_id}"}
+  retry: {on_timeout: true}

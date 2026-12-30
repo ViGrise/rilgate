@@ -1198,6 +1198,7 @@ challenge_hooks:
 
 | Preset | Widget | Verification checks |
 | --- | --- | --- |
+| `vigrise-captcha.yml` | `vigriseCaptcha.render`, `cData` set to `{challenge_id}` | `success`, `hostname` equals `{host}`, `cdata` equals `{challenge_id}`. Sends `idempotency_key: {verification_id}` and retries attempt timeouts. Add the protected host to the hostnames of your ViGrise captcha site |
 | `turnstile.yml` | `turnstile.render`, `cData` set to `{challenge_id}` | `success`, `hostname` equals `{host}`, `cdata` equals `{challenge_id}`. Sends `idempotency_key: {verification_id}` and retries attempt timeouts |
 | `hcaptcha.yml` | `hcaptcha.render` with `recaptchacompat=off` | `success`. Sends `sitekey`. hCaptcha documents that `hostname` is not for authentication |
 | `recaptcha-v2.yml` | `grecaptcha.render` | `success`, `hostname` equals `{host}` |

@@ -1006,7 +1006,8 @@ server:
 #
 # challenge_hooks:
   # Preset example. Each provider needs params.site_key and secrets.secret_key.
-  # Presets: turnstile.yml, hcaptcha.yml, recaptcha-v2.yml, recaptcha-v3.yml.
+  # Presets: vigrise-captcha.yml, turnstile.yml, hcaptcha.yml, recaptcha-v2.yml,
+  # recaptcha-v3.yml.
   #
   # captcha:
     # <<: !include builtin:hooks/turnstile.yml
