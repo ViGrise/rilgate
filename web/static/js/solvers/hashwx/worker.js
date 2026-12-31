@@ -24,6 +24,12 @@ function decimal(lo, hi) {
   return text;
 }
 
+// A worker may compile synchronously. WebKit sometimes never settles the promise of
+// WebAssembly.instantiate, and a worker that awaits it stops without an error.
+function instantiate(bytes) {
+  return new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports;
+}
+
 self.onmessage = async ({ data }) => {
   const { challenge, deadline, wasmUrl, startBatch, batchStride } = data;
   try {
@@ -52,8 +58,7 @@ self.onmessage = async ({ data }) => {
     alive();
     const response = await fetch(wasmUrl);
     if (!response.ok) throw new Error("HashWX WASM download failed");
-    const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {});
-    const api = instance.exports;
+    const api = instantiate(await response.arrayBuffer());
     const challengePointer = api.hx_alloc(),
       seedPointer = api.hx_alloc(),
       output = api.hx_alloc();
@@ -85,7 +90,7 @@ self.onmessage = async ({ data }) => {
               const pointer = api.hx_module_ptr(handle);
               const length = api.hx_module_len(handle);
               const bytes = new Uint8Array(api.memory.buffer, pointer, length).slice();
-              compiled = (await WebAssembly.instantiate(bytes, {})).instance.exports;
+              compiled = instantiate(bytes);
             } catch {
               generatedAllowed = false;
             }
