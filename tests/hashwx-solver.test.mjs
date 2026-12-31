@@ -24,9 +24,10 @@ for (const fallback of [false, true]) {
       self: { postMessage: (message) => messages.push(message) },
       fetch: async () => ({ ok: true, arrayBuffer: async () => bytes }),
       WebAssembly: {
-        instantiate: async (...args) => {
+        Instance: WebAssembly.Instance,
+        Module: function (bytes) {
           if (++compilations > 1 && fallback) throw new Error("Generated compilation unavailable");
-          return WebAssembly.instantiate(...args);
+          return new WebAssembly.Module(bytes);
         },
       },
       BigInt: undefined,
@@ -183,6 +184,31 @@ test("worker errors and progress callback errors release the whole worker group"
   assert.ok(instances.every((worker) => worker.terminated));
 });
 
+test("worker solves in a browser that never settles an asynchronous compilation", async (t) => {
+  const messages = [];
+  const context = vm.createContext({
+    self: { postMessage: (message) => messages.push(message) },
+    fetch: async () => ({ ok: true, arrayBuffer: async () => bytes }),
+    WebAssembly: {
+      Module: WebAssembly.Module,
+      Instance: WebAssembly.Instance,
+      instantiate: () => new Promise(() => {}),
+    },
+  });
+  vm.runInContext(source, context);
+  let timer;
+  t.after(() => clearTimeout(timer));
+  await Promise.race([
+    context.self.onmessage({
+      data: { challenge, deadline: Date.now() + 60000, startBatch: 0, batchStride: 1 },
+    }),
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, 5000);
+    }),
+  ]);
+  assert.equal(messages.at(-1)?.type, "solved", "the worker waits for the compilation");
+});
+
 test("worker reads the generated module result through its exported location", async () => {
   const messages = [];
   const memory = new WebAssembly.Memory({ initial: 1 });
@@ -192,10 +218,12 @@ test("worker reads the generated module result through its exported location", a
     self: { postMessage: (message) => messages.push(message) },
     fetch: async () => ({ ok: true, arrayBuffer: async () => bytes }),
     WebAssembly: {
-      instantiate: async (...args) =>
-        ++calls === 1
-          ? WebAssembly.instantiate(...args)
-          : { instance: { exports: { memory, result_ptr: { value: 128 }, search: () => 0 } } },
+      Module: WebAssembly.Module,
+      Instance: function (...args) {
+        return ++calls === 1
+          ? new WebAssembly.Instance(...args)
+          : { exports: { memory, result_ptr: { value: 128 }, search: () => 0 } };
+      },
     },
   });
   vm.runInContext(source, context);

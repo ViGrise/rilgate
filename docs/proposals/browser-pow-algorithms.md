@@ -149,9 +149,8 @@ request retains its slot until the blocking work completes.
 ### Browser solver
 
 - For each batch, `hashwx-core` generates the 32 programs and emits a WASM module.
-  The worker compiles the module with `WebAssembly.instantiate` and hashes the
-  batch. The RandomX worker already instantiates generated modules in the same way
-  (`web/static/js/solvers/randomx/randomx-worker.js`).
+  The worker compiles the module synchronously and hashes the batch. WebKit
+  sometimes never settles the promise of `WebAssembly.instantiate`.
 - If the compilation of a generated module fails, the worker uses the interpreter.
 - The solver uses up to two workers by default, with distinct batches. It reports
   progress after each batch and supports cancellation.

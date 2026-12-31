@@ -46,7 +46,7 @@ for (const fallback of [false, true]) {
     await page.route("**/worker.js", async (route) => {
       const source = await readFile(join(assets, "worker.js"), "utf8");
       const prefix = fallback
-        ? `let compilations = 0; const instantiate = WebAssembly.instantiate; WebAssembly.instantiate = (...args) => ++compilations > 1 ? Promise.reject(new Error('Generated compilation denied')) : instantiate(...args);`
+        ? `let compilations = 0; const { Module } = WebAssembly; WebAssembly.Module = function (bytes) { if (++compilations > 1) throw new Error('Generated compilation denied'); return new Module(bytes); };`
         : "";
       await route.fulfill({
         contentType: "text/javascript",
