@@ -83,6 +83,44 @@ impl Gateway {
     Self { child, logs, port }
   }
 
+  /// Starts a gateway with the configuration that `configure` writes for two free ports, the one
+  /// of the site and the one of the operations. Another program can take a port between the choice
+  /// and the start, so a gateway that ends at its start is started again on other ports.
+  fn on_free_ports(file: &Path, configure: impl Fn(u16, u16) -> String) -> (Self, [u16; 2]) {
+    let mut logs = String::new();
+    for _ in 0..5 {
+      let ports = [free_port(), free_port()];
+      std::fs::write(file, configure(ports[0], ports[1])).unwrap();
+      let mut gateway = Self::start(file, ports[0]);
+      if gateway.listens() {
+        return (gateway, ports);
+      }
+      logs = gateway.logs.lock().unwrap().join("\n");
+    }
+    panic!("the gateway ends at every start; logs:\n{logs}");
+  }
+
+  /// Waits until this gateway has its ports, or until it ended without them.
+  fn listens(&mut self) -> bool {
+    let deadline = Instant::now() + TIMEOUT;
+    loop {
+      if self
+        .logs
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|line| line.contains("Starting Rilgate on"))
+      {
+        return true;
+      }
+      if self.child.try_wait().unwrap().is_some() {
+        return false;
+      }
+      assert!(Instant::now() < deadline, "gateway did not start");
+      std::thread::sleep(Duration::from_millis(50));
+    }
+  }
+
   fn wait_for(&self, text: &str, count: usize) {
     let deadline = Instant::now() + TIMEOUT;
     loop {
@@ -158,9 +196,9 @@ impl Drop for Gateway {
 fn sighup_swaps_the_policy_and_keeps_the_running_state_on_other_changes_and_errors() {
   let directory = tempfile::tempdir().unwrap();
   let file = directory.path().join("rilgate.yml");
-  let (port, upstream) = (free_port(), upstream());
-  std::fs::write(&file, configuration(port, upstream, ALLOW_ALL)).unwrap();
-  let gateway = Gateway::start(&file, port);
+  let upstream = upstream();
+  let (gateway, [port, _]) =
+    Gateway::on_free_ports(&file, |port, _| configuration(port, upstream, ALLOW_ALL));
   assert_eq!(gateway.status("BadBot"), 200);
 
   std::fs::write(&file, configuration(port, upstream, DENY_BAD_BOT)).unwrap();
@@ -204,18 +242,18 @@ impl ReloadFixture {
     let directory = tempfile::tempdir().unwrap();
     let file = directory.path().join("rilgate.yml");
     let rules = directory.path().join("rules.yml");
-    let (port, operations) = (free_port(), free_port());
-    let config = configuration(port, upstream(), ALLOW_ALL)
-      .replace(ALLOW_ALL, "    !include ./rules.yml\n")
-      .replace("  upstream:", &format!("  watch_config: {watch}\n  operations:\n    listen: '127.0.0.1:{operations}'\n    reload: {reload}\n  upstream:"));
-    let config = if reload {
-      config
-    } else {
-      config.replace("    reload: false\n", "")
-    };
+    let upstream = upstream();
     std::fs::write(&rules, ALLOW_ALL).unwrap();
-    std::fs::write(&file, config).unwrap();
-    let gateway = Gateway::start(&file, port);
+    let (gateway, [_, operations]) = Gateway::on_free_ports(&file, |port, operations| {
+      let config = configuration(port, upstream, ALLOW_ALL)
+        .replace(ALLOW_ALL, "    !include ./rules.yml\n")
+        .replace("  upstream:", &format!("  watch_config: {watch}\n  operations:\n    listen: '127.0.0.1:{operations}'\n    reload: {reload}\n  upstream:"));
+      if reload {
+        config
+      } else {
+        config.replace("    reload: false\n", "")
+      }
+    });
     assert_eq!(gateway.status("BadBot"), 200);
     Self {
       directory,
